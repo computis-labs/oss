@@ -6,6 +6,4 @@ minimumReleaseAgeExclude:
   - oxlint-plugin-react-doctor
   - effect
   - "@effect/*"
-  - tsrs@7.1.0-beta.tsrs4
-  - "@tsrs/*"
 trustPolicy: no-downgrade
