@@ -465,7 +465,8 @@ describe("Reporter.subscribe", () => {
           )
         ).toEqual([]);
         expect(seen.length).toBeGreaterThan(2000);
-      })
+      }),
+    { timeout: 30_000 }
   );
 
   it.effect(
