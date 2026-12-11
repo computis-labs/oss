@@ -797,6 +797,61 @@ describe("decode on FatturaPA documents from other senders", () => {
     })
   );
 
+  it.effect(
+    "decodes a default namespace root whose children undeclare it",
+    () =>
+      Effect.gen(function* test() {
+        const { decode } = yield* codecFor(FatturaXml, {
+          decoder: { unknownElements: "skip" },
+        });
+
+        const xml = singleLine
+          .replaceAll("p:FatturaElettronica", "FatturaElettronica")
+          .replace("xmlns:p=", "xmlns=")
+          .replace(
+            "<FatturaElettronicaHeader>",
+            '<FatturaElettronicaHeader xmlns="">'
+          )
+          .replace(
+            "<FatturaElettronicaBody>",
+            '<FatturaElettronicaBody xmlns="">'
+          );
+
+        const fattura = yield* decode(xml);
+
+        expect(xml).toContain('<FatturaElettronicaBody xmlns="">');
+        expect(encodeFattura(fattura)).toStrictEqual(
+          encodeFattura(fatturaNamed("1 linea"))
+        );
+      })
+  );
+
+  it.effect.each(["error", "skip"] as const)(
+    "rejects a root in no namespace with unknownElements %s",
+    (unknownElements) =>
+      Effect.gen(function* test() {
+        const { decode } = yield* codecFor(FatturaXml, {
+          decoder: { unknownElements },
+        });
+
+        const xml = singleLine
+          .replaceAll("p:FatturaElettronica", "FatturaElettronica")
+          .replace(` xmlns:p="${NAMESPACE}"`, "");
+
+        const error = yield* Effect.flip(decode(xml));
+
+        expect(xml).not.toContain("xmlns");
+        expect(error).toMatchObject(
+          tagged("XmlDecodeError", {
+            message: startsWith(
+              `Invalid document namespace: expected ${NAMESPACE}, found none.`
+            ),
+            path: "FatturaElettronica",
+          })
+        );
+      })
+  );
+
   it.effect("decodes a document that puts the root prefix on every child", () =>
     Effect.gen(function* test() {
       const { decode } = yield* codecFor(FatturaXml);
@@ -1411,6 +1466,49 @@ describe("decode with a default namespace", () => {
 
         expect(invoice).toStrictEqual({ Header: { Number: "8" } });
       })
+  );
+
+  it.effect(
+    "accepts children in no namespace under a default namespace root when the root has a prefix",
+    () =>
+      Effect.gen(function* test() {
+        const Unqualified = Schema.Struct({
+          Header: Schema.Struct({ Number: Schema.String }),
+        }).pipe(root("Invoice", { namespace: EXPECTED, prefix: "p" }));
+
+        const { decode } = yield* codecFor(Unqualified);
+
+        const invoice = yield* decode(
+          `<Invoice xmlns="${EXPECTED}"><Header xmlns=""><Number>7</Number></Header></Invoice>`
+        );
+
+        expect(invoice).toStrictEqual({ Header: { Number: "7" } });
+      })
+  );
+
+  it.effect("rejects a root in no namespace when the root has a prefix", () =>
+    Effect.gen(function* test() {
+      const Unqualified = Schema.Struct({
+        Header: Schema.Struct({ Number: Schema.String }),
+      }).pipe(root("Invoice", { namespace: EXPECTED, prefix: "p" }));
+
+      const { decode } = yield* codecFor(Unqualified, {
+        decoder: { unknownElements: "skip" },
+      });
+
+      const error = yield* Effect.flip(
+        decode("<Invoice><Header><Number>7</Number></Header></Invoice>")
+      );
+
+      expect(error).toMatchObject(
+        tagged("XmlDecodeError", {
+          message: startsWith(
+            `Invalid document namespace: expected ${EXPECTED}, found none.`
+          ),
+          path: "Invoice",
+        })
+      );
+    })
   );
 
   it.effect(

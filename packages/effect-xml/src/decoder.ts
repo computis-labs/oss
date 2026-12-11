@@ -29,7 +29,8 @@ export interface DecoderOptions {
    * What to do with content the plan does not declare: elements, elements inside a leaf,
    * attributes (also on leaves and with a prefix such as `xsi:nil`) and children bound to a
    * namespace other than the root one, through their prefix or through a default namespace that
-   * an `xmlns` below the root changes. `error` rejects it, `skip` drops it. `xmlns*` and
+   * an `xmlns` below the root changes. Children in no namespace belong to a root with a prefix,
+   * whose local elements are unqualified. `error` rejects it, `skip` drops it. `xmlns*` and
    * `xml:*` attributes are always accepted, and so are `xsi:schemaLocation` and
    * `xsi:noNamespaceSchemaLocation` on the root. A prefix that no `xmlns:prefix` in scope binds
    * fails in both modes, as Namespaces in XML requires.
@@ -206,7 +207,11 @@ export const makeDecoder = <S extends Encodable>(
                 );
           }
 
-          if (namespace !== undefined && namespace === state.rootNamespace) {
+          if (
+            namespace === undefined
+              ? plan.unqualifiedChildren
+              : namespace === state.rootNamespace
+          ) {
             return true;
           }
 

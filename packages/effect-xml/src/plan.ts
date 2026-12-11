@@ -422,6 +422,7 @@ export const compile = (
       namespace,
       node,
       openTagStart: `<${qualified}${declaration}`,
+      unqualifiedChildren: prefix !== undefined,
     };
   });
 };

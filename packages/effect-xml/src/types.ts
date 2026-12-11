@@ -54,6 +54,7 @@ export interface RootPlan {
   readonly namespace: string | undefined;
   readonly node: ElementPlan;
   readonly openTagStart: string;
+  readonly unqualifiedChildren: boolean;
 }
 
 export interface RootOptions {
