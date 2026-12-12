@@ -3,13 +3,17 @@ import type { ESTree } from "@oxlint/plugins";
 
 import { isString } from "./predicates.ts";
 
-const isTaggedErrorMember = (node: ESTree.Expression, namespace: string) =>
+const isMemberCall = (
+  node: ESTree.Expression,
+  namespace: string,
+  property: string
+) =>
   node.type === "MemberExpression" &&
   !node.computed &&
   node.object.type === "Identifier" &&
   node.object.name === namespace &&
   node.property.type === "Identifier" &&
-  node.property.name === "TaggedError";
+  node.property.name === property;
 
 const isCodeKey = (key: ESTree.PropertyKey) => {
   if (key.type === "Identifier") {
@@ -22,16 +26,45 @@ const isCodeKey = (key: ESTree.PropertyKey) => {
 const isCodeField = (property: ESTree.ObjectExpression["properties"][number]) =>
   property.type === "Property" && !property.computed && isCodeKey(property.key);
 
+const rejectionInfo = (superClass: ESTree.Expression | null) => {
+  if (superClass === null || superClass.type !== "CallExpression") {
+    return null;
+  }
+
+  const { callee } = superClass;
+
+  if (
+    callee.type !== "CallExpression" ||
+    !isMemberCall(callee.callee, "Domain", "Rejection")
+  ) {
+    return null;
+  }
+
+  const [tag, options] = superClass.arguments;
+
+  if (tag === undefined || tag.type !== "Literal" || !isString(tag.value)) {
+    return null;
+  }
+
+  if (options === undefined || options.type !== "ObjectExpression") {
+    return null;
+  }
+
+  const codeProperty = options.properties.find(isCodeField);
+
+  return { codeProperty, tag: tag.value };
+};
+
 const taggedErrorTag = (superClass: ESTree.Expression | null) => {
   if (superClass === null || superClass.type !== "CallExpression") {
     return null;
   }
 
   const { callee } = superClass;
-  const isDataFactory = isTaggedErrorMember(callee, "Data");
+  const isDataFactory = isMemberCall(callee, "Data", "TaggedError");
   const isSchemaFactory =
     callee.type === "CallExpression" &&
-    isTaggedErrorMember(callee.callee, "Schema");
+    isMemberCall(callee.callee, "Schema", "TaggedError");
 
   if (!isDataFactory && !isSchemaFactory) {
     return null;
@@ -78,6 +111,40 @@ const codeMember = (body: ESTree.ClassBody) =>
 const requireTaggedErrorCode = defineRule({
   create: (context) => {
     const checkClass = (node: ESTree.Class) => {
+      const rejection = rejectionInfo(node.superClass);
+      if (rejection !== null) {
+        const code = expectedCode(rejection.tag);
+        const prop = rejection.codeProperty;
+        if (prop === undefined || prop.type !== "Property") {
+          context.report({
+            data: { code, tag: rejection.tag },
+            messageId: "missingCode",
+            node: node.id ?? node,
+          });
+          return;
+        }
+
+        const { value } = prop;
+        if (value.type !== "Literal" || !isString(value.value)) {
+          context.report({
+            data: { code },
+            messageId: "literalCodeRequired",
+            node: prop,
+          });
+          return;
+        }
+
+        if (value.value !== code) {
+          context.report({
+            data: { actual: value.value, code, tag: rejection.tag },
+            fix: (fixer) => fixer.replaceText(value, JSON.stringify(code)),
+            messageId: "codeMismatch",
+            node: value,
+          });
+        }
+        return;
+      }
+
       const tag = taggedErrorTag(node.superClass);
       if (tag === null) {
         return;
@@ -138,7 +205,7 @@ const requireTaggedErrorCode = defineRule({
   meta: {
     docs: {
       description:
-        "Require every Data.TaggedError and Schema.TaggedError class to carry a fixed SCREAMING_SNAKE_CASE code field derived from its tag, unless its schema already has a code field.",
+        "Require every Data.TaggedError, Schema.TaggedError, and Domain.Rejection class to carry a fixed SCREAMING_SNAKE_CASE code field derived from its tag, unless its schema already has a code field.",
     },
     fixable: "code",
     messages: {
