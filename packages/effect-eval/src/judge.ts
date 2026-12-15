@@ -14,6 +14,7 @@ import {
   SchemaTransformation,
 } from "effect";
 import { LanguageModel, Prompt } from "effect/ai";
+import type { AiError, Response } from "effect/ai";
 
 import type { Agreement } from "./agreement.ts";
 import type { Case } from "./dataset.ts";
@@ -42,6 +43,18 @@ export interface JudgeOptions<A, O, Rubric, RE, RIn> {
   readonly rubric: Schema.Codec<
     Rubric,
     { readonly [key: string]: Schema.Json }
+  >;
+  readonly generate?: (request: {
+    readonly objectName: string;
+    readonly prompt: Prompt.RawInput;
+    readonly schema: Schema.Codec<
+      Rubric,
+      { readonly [key: string]: Schema.Json }
+    >;
+  }) => Effect.Effect<
+    { readonly value: Rubric; readonly usage: Response.Usage },
+    AiError.AiError,
+    LanguageModel.LanguageModel
   >;
   readonly agreement: (verdict: Rubric) => Agreement;
   readonly expected?: (input: A) => Expectation<string>;
@@ -195,13 +208,20 @@ export const make =
         Effect.gen(function* askJudge() {
           const nested = yield* Ref.make(empty);
 
+          const request = {
+            objectName: options.name,
+            prompt,
+            schema: options.rubric,
+          };
+
+          const generation =
+            options.generate === undefined
+              ? LanguageModel.generateObject(request)
+              : options.generate(request);
+
           const { exit, usage } = yield* observe(
             restore(
-              LanguageModel.generateObject({
-                objectName: options.name,
-                prompt,
-                schema: options.rubric,
-              }).pipe(
+              generation.pipe(
                 Effect.provide(options.model.layer),
                 Effect.provideService(Meter, {
                   record: (recorded) =>

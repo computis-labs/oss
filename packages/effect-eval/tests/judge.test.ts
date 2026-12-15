@@ -109,6 +109,44 @@ describe("Judge.make", () => {
       })
   );
 
+  it.effect(
+    "runs a custom structured generator with the judge model and records its usage once",
+    () =>
+      Effect.gen(function* () {
+        const recorded = yield* Ref.make(0);
+
+        const grader = Judge.make({
+          name: "custom",
+          model: answering('{"faithful":true,"reason":"same facts"}'),
+          prompt: (_input, answer: string) => answer,
+          rubric: RubricSchema,
+          generate: (request) =>
+            LanguageModel.generateObject(request).pipe(
+              Effect.map(({ value, usage }) => ({
+                value: { ...value, reason: request.objectName },
+                usage,
+              }))
+            ),
+          agreement: (rubric) =>
+            rubric.faithful ? Agreement.exact : Agreement.different,
+          note: (rubric) => rubric.reason,
+        });
+
+        const [observation] = yield* grader(
+          caseOf("Canone"),
+          Result.succeed("Rent")
+        ).pipe(
+          Effect.provideService(Usage.Meter, {
+            record: (usage) =>
+              Ref.update(recorded, (total) => total + usage.inputTokens),
+          })
+        );
+
+        expect(observation?.detail.note).toBe("custom");
+        expect(yield* Ref.get(recorded)).toBe(50);
+      })
+  );
+
   it.effect("records the tokens the judge spends", () =>
     Effect.gen(function* () {
       const recorded = yield* Ref.make(0);
