@@ -1,5 +1,11 @@
 # @computis/effect-xml
 
+## 0.6.1
+
+### Patch Changes
+
+- [`9c2e18c`](https://github.com/computis-labs/oss/commit/9c2e18c1f76c78db4d54fc8c880260a778385c59) Thanks [@Ceereals](https://github.com/Ceereals)! - The decoder accepts the children of a root with a `prefix` when they are in no namespace, also when the document writes that root in the default namespace and the children undeclare it with `xmlns=""`. A root with a prefix means the local elements of the XSD are unqualified, so these children were already in the right namespace, as in the prefixed form of the same document; before, they were rejected, or dropped with `unknownElements: "skip"`. The root itself must still be in the annotation's namespace: a root in no namespace fails with `Invalid document namespace` in both modes, as before.
+
 ## 0.6.0
 
 ### Minor Changes
