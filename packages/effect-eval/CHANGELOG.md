@@ -1,5 +1,11 @@
 # @computis/effect-eval
 
+## 0.2.0
+
+### Minor Changes
+
+- [`07b0ce5`](https://github.com/computis-labs/oss/commit/07b0ce5400805dcd954f262b4723be2ab7dffc3e) Thanks [@zRelux](https://github.com/zRelux)! - `Judge.make` accepts an optional `generate` function so you can grade responses through a custom structured output adapter while retaining the judge’s token accounting.
+
 ## 0.1.2
 
 ### Patch Changes
