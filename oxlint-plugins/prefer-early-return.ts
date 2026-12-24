@@ -77,7 +77,41 @@ const preferEarlyReturn = defineRule({
   },
 });
 
+const unwrapExpression = (node: ESTree.Node): ESTree.Node =>
+  node.type === "ParenthesizedExpression" ||
+  node.type === "TSAsExpression" ||
+  node.type === "TSSatisfiesExpression"
+    ? unwrapExpression(node.expression)
+    : node;
+
+const noTernaryArrowBody = defineRule({
+  create: (context) => ({
+    ArrowFunctionExpression: (node: ESTree.ArrowFunctionExpression) => {
+      if (unwrapExpression(node.body).type !== "ConditionalExpression") {
+        return;
+      }
+
+      context.report({ messageId: "ternaryBody", node: node.body });
+    },
+  }),
+  meta: {
+    docs: {
+      description:
+        "Disallow an arrow function whose whole body is a ternary. Write the body with braces, an `if` and early returns.",
+    },
+    messages: {
+      ternaryBody:
+        "Write this arrow function with braces: replace the ternary with an `if` and early returns.",
+    },
+    schema: [],
+    type: "suggestion",
+  },
+});
+
 export default definePlugin({
   meta: { name: "control-flow-policy" },
-  rules: { "prefer-early-return": preferEarlyReturn },
+  rules: {
+    "no-ternary-arrow-body": noTernaryArrowBody,
+    "prefer-early-return": preferEarlyReturn,
+  },
 });
