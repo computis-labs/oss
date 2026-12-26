@@ -159,10 +159,11 @@ const findIllegal = (
   return undefined;
 };
 
-export const makeWriter = (
+export const makePlanEncoder = <S extends Encodable>(
+  schema: S,
   plan: RootPlan,
   options: Partial<EncoderOptions> = {}
-) => {
+): Encode<S> => {
   const indent = Predicate.isNumber(options.indent)
     ? " ".repeat(options.indent)
     : (options.indent ?? "");
@@ -315,7 +316,7 @@ export const makeWriter = (
     return legal;
   };
 
-  return (encoded: XmlObject): Result.Result<string, XmlEncodeError> => {
+  const write = (encoded: XmlObject): Result.Result<string, XmlEncodeError> => {
     const parts = [header];
 
     return writeValue(parts, rootStep, encoded)
@@ -328,14 +329,7 @@ export const makeWriter = (
             })
         );
   };
-};
 
-export const makePlanEncoder = <S extends Encodable>(
-  schema: S,
-  plan: RootPlan,
-  options?: Partial<EncoderOptions>
-): Encode<S> => {
-  const write = makeWriter(plan, options);
   const encode = Schema.encodeEffect(schema);
 
   return (value) =>

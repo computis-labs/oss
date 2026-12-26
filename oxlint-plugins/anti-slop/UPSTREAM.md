@@ -16,8 +16,5 @@ Adapted from [K-Mistele/anti-slop](https://github.com/K-Mistele/anti-slop) at co
 
 - `../max-ternary-depth.ts` comes from `src/rules/max-ternary-depth.ts`; it uses the repository's option predicates and keeps the upstream default maximum depth of 2.
 - `../no-conditional-spread.ts` comes from `src/rules/no-conditional-spread.ts`; it retains the upstream spread positions and parenthesis unwrapping, without an automatic fixer.
-- `../no-object-parameters.ts` comes from `src/rules/no-object-parameters.ts`; it retains the upstream parameter owners and local alias resolution, including generic substitution and lexical shadowing.
-
-`function-parameters.ts` contains the relevant helpers from `src/shared/function-parameters.ts`. `type-alias-resolution.ts` combines the relevant helpers from `src/shared/type-alias-resolution.ts` and `src/shared/lexical-type-parameters.ts`, without the unused exports or cross-rule environment cache. The rule uses per-file `create` state rather than `createOnce`.
 
 `tagged-values.ts` contains the relevant helpers from `src/effect/shared/tagged-values.ts`. The rules use the repository's plugin registration, string predicate and formatting, without changing the upstream detection scope. Their tests include the upstream examples and additional comparison, reason and callback-boundary cases.

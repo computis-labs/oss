@@ -163,7 +163,6 @@ export default defineConfig({
     "anti-slop-core/max-ternary-depth": ["error", { maxDepth: 2 }],
     "anti-slop-core/no-conditional-spread": "error",
     "anti-slop-core/no-in-operator": "error",
-    "anti-slop-core/no-object-parameters": "error",
     "anti-slop-effect/no-manual-effect-error-tag": "error",
     "anti-slop-effect/no-manual-tag-comparison": "error",
     "anti-slop-effect/no-manual-tagged-construction": "error",
