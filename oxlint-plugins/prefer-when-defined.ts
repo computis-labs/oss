@@ -3,7 +3,6 @@ import type { ESTree } from "@oxlint/plugins";
 import { TypeFlags } from "typescript/unstable/sync";
 import type { Type } from "typescript/unstable/sync";
 
-import { codeScopeOf, codeScopeSchema, isInCodeScope } from "./code-scope.ts";
 import { isObject, isString } from "./predicates.ts";
 import { projectFor, typeAt } from "./type-information.ts";
 
@@ -167,11 +166,8 @@ const preferWhenDefined = defineRule({
       isObject(option) && "helper" in option && isString(option.helper)
         ? option.helper
         : "a whenDefined helper";
-    const results = codeScopeOf(
-      isObject(option) && "results" in option ? option.results : undefined
-    );
     const checksResults =
-      results !== undefined && isInCodeScope(context, results);
+      isObject(option) && "results" in option && option.results === true;
 
     const runsEffect = (node: ESTree.Node): boolean => {
       if (node.type === "YieldExpression") {
@@ -197,9 +193,13 @@ const preferWhenDefined = defineRule({
         .some((child) => isObject(child) && runsEffect(child));
     };
 
+    const pathOf = (node: ESTree.Node) => text(node).replaceAll("?.", ".");
+
     const treatsBothAsMissing = (checks: readonly NullishCheck[]) =>
       checks.every(({ value }) => {
-        const own = checks.filter((check) => text(check.value) === text(value));
+        const own = checks.filter(
+          (check) => pathOf(check.value) === pathOf(value)
+        );
 
         if (own.some(isLoose)) {
           return true;
@@ -238,7 +238,7 @@ const preferWhenDefined = defineRule({
           checksResults &&
           isNullish(missing) &&
           !isNullish(defined) &&
-          checks.every(({ value }) => text(value) !== text(defined)) &&
+          checks.every(({ value }) => pathOf(value) !== pathOf(defined)) &&
           treatsBothAsMissing(checks)
         ) {
           const name = isNullLiteral(missing) ? "whenNotNull" : "whenDefined";
@@ -303,7 +303,7 @@ const preferWhenDefined = defineRule({
         additionalProperties: false,
         properties: {
           helper: { type: "string" },
-          results: codeScopeSchema,
+          results: { type: "boolean" },
         },
         type: "object",
       },
