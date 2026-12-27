@@ -109,7 +109,13 @@ describe("Chart.caseMap", () => {
     );
 
     expect(
-      maps.map((chart) => (Charts.$is("CaseMap")(chart) ? chart.variant : ""))
+      maps.map((chart) => {
+        if (Charts.$is("CaseMap")(chart)) {
+          return chart.variant;
+        }
+
+        return "";
+      })
     ).toEqual(["good", "bad"]);
     expect(fallbacks).toEqual([[["a/a", "right", "wrong"]], []]);
   });

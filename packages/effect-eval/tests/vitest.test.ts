@@ -172,7 +172,13 @@ describe("EvalTest.describe with an explicit Git layer", () => {
 
   afterAll(() => {
     expect(
-      events.flatMap((event) => (Events.isRunStarted(event) ? [event.git] : []))
+      events.flatMap((event) => {
+        if (Events.isRunStarted(event)) {
+          return [event.git];
+        }
+
+        return [];
+      })
     ).toEqual([
       {
         branch: Option.some("main"),

@@ -183,9 +183,13 @@ describe("Compare.custom and Compare.mapInput", () => {
     const compare = Compare.mapInput(
       (supplier: { readonly vat: string }) => supplier.vat
     )(
-      Compare.custom<string>((expected, actual) =>
-        expected === actual ? Agreement.exact : Agreement.partial(0.5)
-      )
+      Compare.custom<string>((expected, actual) => {
+        if (expected === actual) {
+          return Agreement.exact;
+        }
+
+        return Agreement.partial(0.5);
+      })
     );
 
     expect([

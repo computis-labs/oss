@@ -63,10 +63,13 @@ const byId = { id: (movement: Movement) => movement.id };
 
 const categoryScorer = Scorer.label<Movement, string | null>({
   actual: (output) => Option.fromNullishOr(output),
-  expected: (movement) =>
-    movement.category === null
-      ? Scorer.absent
-      : Scorer.present(movement.category),
+  expected: (movement) => {
+    if (movement.category === null) {
+      return Scorer.absent;
+    }
+
+    return Scorer.present(movement.category);
+  },
 });
 
 const recording = (sink: EvalEvent[]) =>
@@ -106,10 +109,13 @@ describe("Runner.run", () => {
           dataset: Dataset.fromIterable(movements, byId),
           name: "categorizer",
           score: categoryScorer,
-          task: (input) =>
-            input.input.id === "m1"
-              ? Effect.fail("provider down")
-              : Effect.succeed(input.input.category),
+          task: (input) => {
+            if (input.input.id === "m1") {
+              return Effect.fail("provider down");
+            }
+
+            return Effect.succeed(input.input.category);
+          },
         });
 
         const run = yield* Runner.run(categorize);
@@ -411,9 +417,13 @@ describe("Runner.run", () => {
           Effect.sync(() => {
             calls.push(inputs.length);
 
-            return inputs.map((input) =>
-              prompt === "prompt-v2" ? input.input.category : null
-            );
+            return inputs.map((input) => {
+              if (prompt === "prompt-v2") {
+                return input.input.category;
+              }
+
+              return null;
+            });
           }),
       });
 
@@ -565,10 +575,13 @@ describe("Runner.rescore", () => {
     score: Scorer.label<Movement, string | null>({
       actual: (output) =>
         Option.map(Option.fromNullishOr(output), (text) => text.toLowerCase()),
-      expected: (movement) =>
-        movement.category === null
-          ? Scorer.absent
-          : Scorer.present(movement.category),
+      expected: (movement) => {
+        if (movement.category === null) {
+          return Scorer.absent;
+        }
+
+        return Scorer.present(movement.category);
+      },
     }),
     task: () => Effect.die("the task must not run"),
   });
@@ -663,11 +676,13 @@ describe("Runner.rescore", () => {
       const edited = Eval.make({
         ...definition,
         dataset: Dataset.fromIterable(
-          movements.map((movement) =>
-            movement.id === "m1"
-              ? { ...movement, text: "AFFITTO MAGAZZINO" }
-              : movement
-          ),
+          movements.map((movement) => {
+            if (movement.id === "m1") {
+              return { ...movement, text: "AFFITTO MAGAZZINO" };
+            }
+
+            return movement;
+          }),
           byId
         ),
         hash: (movement) => movement.text,
@@ -727,10 +742,13 @@ describe("Runner.run with a sensitive dataset", () => {
             actual: Option.some,
             expected: Scorer.present,
           }),
-          task: (input) =>
-            input.input === "CUSTOMER_SECRET"
-              ? Effect.succeed(input.input)
-              : Effect.fail(`Invalid response for ${input.input}`),
+          task: (input) => {
+            if (input.input === "CUSTOMER_SECRET") {
+              return Effect.succeed(input.input);
+            }
+
+            return Effect.fail(`Invalid response for ${input.input}`);
+          },
         });
 
         const run = yield* Runner.run(real).pipe(
@@ -750,9 +768,13 @@ describe("Runner.run with a sensitive dataset", () => {
         expect(events.find(Events.isRunStarted)?.sensitive).toBe(true);
         expect(
           yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
-            events.flatMap((event) =>
-              Events.isCaseFinished(event) ? [event.output] : []
-            )
+            events.flatMap((event) => {
+              if (Events.isCaseFinished(event)) {
+                return [event.output];
+              }
+
+              return [];
+            })
           )
         ).not.toContain("CUSTOMER_SECRET");
         const errored = events.find(Events.isCaseErrored);
@@ -1051,8 +1073,13 @@ const faithful = <O>(
   } = {}
 ) =>
   Judge.make({
-    agreement: (rubric: { readonly faithful: boolean }) =>
-      rubric.faithful ? Agreement.exact : Agreement.different,
+    agreement: (rubric: { readonly faithful: boolean }) => {
+      if (rubric.faithful) {
+        return Agreement.exact;
+      }
+
+      return Agreement.different;
+    },
     model,
     name: "faithful",
     prompt: (input: Case<string>, output: O) =>
@@ -1257,8 +1284,13 @@ const scoring = (
     name: "scored",
     output: Schema.String,
     score: Judge.make({
-      agreement: (rubric: { readonly score: number }) =>
-        rubric.score >= maximum * 0.8 ? Agreement.exact : Agreement.different,
+      agreement: (rubric: { readonly score: number }) => {
+        if (rubric.score >= maximum * 0.8) {
+          return Agreement.exact;
+        }
+
+        return Agreement.different;
+      },
       model,
       name: "score",
       prompt: (input: Case<string>, output: string) =>
@@ -1286,8 +1318,13 @@ const defaulting = (
     name: "defaulted",
     output: Schema.String,
     score: Judge.make({
-      agreement: (rubric: { readonly score: number }) =>
-        rubric.score === 2 ? Agreement.exact : Agreement.different,
+      agreement: (rubric: { readonly score: number }) => {
+        if (rubric.score === 2) {
+          return Agreement.exact;
+        }
+
+        return Agreement.different;
+      },
       model: judgeAnswering("{}"),
       name: "defaulted",
       prompt: (input: Case<string>, output: string) =>
@@ -1337,8 +1374,13 @@ const openAiJudged = <Rubric extends { readonly [key: string]: unknown }>(
     name: "openai-judged",
     output: Schema.String,
     score: Judge.make({
-      agreement: (verdict: Rubric) =>
-        right(verdict) ? Agreement.exact : Agreement.different,
+      agreement: (verdict: Rubric) => {
+        if (right(verdict)) {
+          return Agreement.exact;
+        }
+
+        return Agreement.different;
+      },
       model: judgeAnswering(answer, {
         codecTransformer: OpenAiStructuredOutput.toCodecOpenAI,
       }),
@@ -1478,10 +1520,13 @@ describe("Runner.rescoreRun judge results under a provider codec", () => {
                 nullableScore,
                 SchemaTransformation.transform({
                   decode: (value) => value,
-                  encode: (value) =>
-                    value.score === null || value.score === undefined
-                      ? {}
-                      : value,
+                  encode: (value) => {
+                    if (value.score === null || value.score === undefined) {
+                      return {};
+                    }
+
+                    return value;
+                  },
                 })
               )
             ),
@@ -1545,8 +1590,13 @@ describe("Runner.rescoreRun judge results under a provider codec", () => {
 
 const okJudge = <O>(asked: string[], show: (output: O) => string) =>
   Judge.make({
-    agreement: (verdict: { readonly ok: boolean }) =>
-      verdict.ok ? Agreement.exact : Agreement.different,
+    agreement: (verdict: { readonly ok: boolean }) => {
+      if (verdict.ok) {
+        return Agreement.exact;
+      }
+
+      return Agreement.different;
+    },
     model: Variant.make(
       "turn-judge",
       Layer.effect(
@@ -1728,8 +1778,13 @@ describe("Runner.rescoreRun judge verdicts of sub-cases", () => {
               ],
             },
             Judge.make({
-              agreement: (verdict: { readonly score: number }) =>
-                verdict.score === 1 ? Agreement.exact : Agreement.different,
+              agreement: (verdict: { readonly score: number }) => {
+                if (verdict.score === 1) {
+                  return Agreement.exact;
+                }
+
+                return Agreement.different;
+              },
               model: quality,
               name: "quality",
               prompt: () => "Is it good?",
@@ -2226,9 +2281,13 @@ describe("Runner.run containment", () => {
 
       expect(Exit.hasInterrupts(exit)).toBe(true);
       expect(
-        events.flatMap((event) =>
-          Events.isRunFinished(event) ? [event.interrupted] : []
-        )
+        events.flatMap((event) => {
+          if (Events.isRunFinished(event)) {
+            return [event.interrupted];
+          }
+
+          return [];
+        })
       ).toEqual([true]);
     })
   );
@@ -2270,9 +2329,13 @@ describe("Runner.run containment", () => {
 
               return [
                 Exit.hasInterrupts(exit),
-                events.flatMap((event) =>
-                  Events.isRunFinished(event) ? [event.interrupted] : []
-                ),
+                events.flatMap((event) => {
+                  if (Events.isRunFinished(event)) {
+                    return [event.interrupted];
+                  }
+
+                  return [];
+                }),
               ];
             })
           )
@@ -2323,9 +2386,13 @@ describe("Runner.run containment", () => {
 
               return [
                 Exit.hasInterrupts(exit),
-                events.flatMap((event) =>
-                  Events.isRunFinished(event) ? [event.interrupted] : []
-                ),
+                events.flatMap((event) => {
+                  if (Events.isRunFinished(event)) {
+                    return [event.interrupted];
+                  }
+
+                  return [];
+                }),
                 events.filter(Events.isCaseFinished).length,
               ];
             })
@@ -2466,8 +2533,13 @@ const readyJudged = (model: Layer.Layer<LanguageModel.LanguageModel>) =>
     name: "ready-judge",
     output: Schema.String,
     score: Judge.make({
-      agreement: (verdict: { readonly score: number }) =>
-        verdict.score === 1 ? Agreement.exact : Agreement.different,
+      agreement: (verdict: { readonly score: number }) => {
+        if (verdict.score === 1) {
+          return Agreement.exact;
+        }
+
+        return Agreement.different;
+      },
       model: Variant.make("ready", model),
       name: "quality",
       prompt: (input: Case<string>) => `Judge ${input.input}`,
@@ -3107,16 +3179,24 @@ describe("Runner.run cancellation", () => {
                   id: (id: string) => id,
                 }),
                 name: "trapped",
-                score: (input, outcome) =>
-                  where === "scorer"
-                    ? Usage.recordUsage(trap).pipe(
-                        Effect.andThen(textScorer(input, outcome))
-                      )
-                    : textScorer(input, outcome),
-                task: () =>
-                  where === "task"
-                    ? Usage.recordUsage(trap).pipe(Effect.andThen(Effect.never))
-                    : Effect.succeed("x"),
+                score: (input, outcome) => {
+                  if (where === "scorer") {
+                    return Usage.recordUsage(trap).pipe(
+                      Effect.andThen(textScorer(input, outcome))
+                    );
+                  }
+
+                  return textScorer(input, outcome);
+                },
+                task: () => {
+                  if (where === "task") {
+                    return Usage.recordUsage(trap).pipe(
+                      Effect.andThen(Effect.never)
+                    );
+                  }
+
+                  return Effect.succeed("x");
+                },
               })
             ).pipe(
               Effect.provide(Reporter.layer([recording(events)])),
@@ -3184,9 +3264,13 @@ describe("Runner.run cancellation", () => {
         const run = yield* Run.fold(events);
 
         expect(
-          events.flatMap((event) =>
-            Events.isRunFinished(event) ? [event.interrupted] : []
-          )
+          events.flatMap((event) => {
+            if (Events.isRunFinished(event)) {
+              return [event.interrupted];
+            }
+
+            return [];
+          })
         ).toEqual([true]);
         expect(
           run.variants.map((variant) => [
@@ -3235,12 +3319,15 @@ describe("Runner.run cancellation", () => {
             dataset,
             name: "spending-task",
             score: textScorer,
-            task: (input) =>
-              input.id === "first"
-                ? Usage.record({ costUsd: 1, inputTokens: 10 }).pipe(
-                    Effect.as("x")
-                  )
-                : spendThenHang(signal, 7, 123),
+            task: (input) => {
+              if (input.id === "first") {
+                return Usage.record({ costUsd: 1, inputTokens: 10 }).pipe(
+                  Effect.as("x")
+                );
+              }
+
+              return spendThenHang(signal, 7, 123);
+            },
           })
         );
 
@@ -3248,12 +3335,15 @@ describe("Runner.run cancellation", () => {
           Eval.make({
             dataset,
             name: "spending-scorer",
-            score: (input, outcome) =>
-              input.id === "first"
-                ? Usage.record({ costUsd: 1, inputTokens: 10 }).pipe(
-                    Effect.andThen(textScorer(input, outcome))
-                  )
-                : spendThenHang(signal, 7, 123),
+            score: (input, outcome) => {
+              if (input.id === "first") {
+                return Usage.record({ costUsd: 1, inputTokens: 10 }).pipe(
+                  Effect.andThen(textScorer(input, outcome))
+                );
+              }
+
+              return spendThenHang(signal, 7, 123);
+            },
             task: () => Effect.succeed("x"),
           })
         );

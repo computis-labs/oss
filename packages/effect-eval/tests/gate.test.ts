@@ -167,10 +167,13 @@ describe("the gates of the migration recipes", () => {
               actual: Option.some,
               expected: Scorer.present,
             }),
-            task: (page) =>
-              page.some((entry) => entry.id === "m0")
-                ? Effect.fail("provider failed")
-                : Effect.succeed(page.map((entry) => entry.input)),
+            task: (page) => {
+              if (page.some((entry) => entry.id === "m0")) {
+                return Effect.fail("provider failed");
+              }
+
+              return Effect.succeed(page.map((entry) => entry.input));
+            },
           })
         ).pipe(Effect.flatMap(Runner.check), Effect.exit);
 

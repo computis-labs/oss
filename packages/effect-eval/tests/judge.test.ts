@@ -73,8 +73,13 @@ const judge = (
   expected?: (input: string) => Scorer.Expectation<string>
 ) =>
   Judge.make({
-    agreement: (rubric) =>
-      rubric.faithful ? Agreement.exact : Agreement.different,
+    agreement: (rubric) => {
+      if (rubric.faithful) {
+        return Agreement.exact;
+      }
+
+      return Agreement.different;
+    },
     ...whenDefined(expected, (given) => ({ expected: given })),
     model,
     name: "faithful",
@@ -127,8 +132,13 @@ describe("Judge.make", () => {
                 usage,
               }))
             ),
-          agreement: (rubric) =>
-            rubric.faithful ? Agreement.exact : Agreement.different,
+          agreement: (rubric) => {
+            if (rubric.faithful) {
+              return Agreement.exact;
+            }
+
+            return Agreement.different;
+          },
           note: (rubric) => rubric.reason,
         });
 

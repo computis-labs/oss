@@ -32,9 +32,13 @@ const picturedImages = (document: PdfDocument) =>
   Effect.gen(function* picturedPageImages() {
     const { pages } = yield* document.classify;
 
-    const pictured = pages.flatMap(({ kind }, index) =>
-      picturedKinds.has(kind) ? [index] : []
-    );
+    const pictured = pages.flatMap(({ kind }, index) => {
+      if (picturedKinds.has(kind)) {
+        return [index];
+      }
+
+      return [];
+    });
 
     return yield* document.pageImages({ pages: pictured });
   });
@@ -47,11 +51,13 @@ const documentRaster = (
   const channels = bitDepth === 1 ? 1 : 3;
   const rowBytes = bitDepth === 1 ? Math.ceil(width / 8) : width * channels;
 
-  const data = Uint8Array.from({ length: rowBytes * height }, (_, index) =>
-    Math.floor(index / rowBytes) % 40 < 14 && (index % rowBytes) % 9 < 6
-      ? 0x81
-      : 0xff
-  );
+  const data = Uint8Array.from({ length: rowBytes * height }, (_, index) => {
+    if (Math.floor(index / rowBytes) % 40 < 14 && (index % rowBytes) % 9 < 6) {
+      return 0x81;
+    }
+
+    return 0xff;
+  });
 
   return { bitDepth, channels, data, height, rowBytes, width };
 };
@@ -221,11 +227,13 @@ const program = Effect.gen(function* effectPdfBenchmark() {
                 await bench.run();
               });
 
-              const latencies = bench.tasks.flatMap((task) =>
-                task.result.state === "completed"
-                  ? [{ latency: task.result.latency, name: task.name }]
-                  : []
-              );
+              const latencies = bench.tasks.flatMap((task) => {
+                if (task.result.state === "completed") {
+                  return [{ latency: task.result.latency, name: task.name }];
+                }
+
+                return [];
+              });
 
               const failed = bench.tasks.find(
                 (task) => task.result.state !== "completed"

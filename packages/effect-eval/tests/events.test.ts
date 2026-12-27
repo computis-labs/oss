@@ -29,10 +29,13 @@ const recordRun = Effect.gen(function* () {
       actual: Option.some,
       expected: Scorer.present,
     }),
-    task: (input) =>
-      input.id === "fail"
-        ? Effect.fail("timeout")
-        : Effect.succeed(input.input),
+    task: (input) => {
+      if (input.id === "fail") {
+        return Effect.fail("timeout");
+      }
+
+      return Effect.succeed(input.input);
+    },
     trials: 2,
   });
 

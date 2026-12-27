@@ -157,14 +157,6 @@ export default defineConfig({
         ],
       },
     },
-    {
-      excludeFiles: [
-        "**/*.{bench,e2e,fixtures,spec,stories,test}.{ts,tsx}",
-        "**/{bench,e2e,fixtures,test,tests}/**",
-      ],
-      files: ["**/*.{ts,tsx,js,jsx,mjs}"],
-      rules: { "control-flow-policy/no-ternary-arrow-body": "error" },
-    },
   ],
   plugins: ["typescript", "effecttsgo"],
   rules: {
@@ -196,6 +188,7 @@ export default defineConfig({
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-readable-spacing": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "control-flow-policy/no-ternary-arrow-body": "error",
     "control-flow-policy/prefer-early-return": "error",
     "effect-import-policy/no-effect-module-alias": "error",
     "effect-tag-policy/no-direct-tag-access": "error",

@@ -49,7 +49,13 @@ const record = (xml: string, options?: Partial<TokenizeOptions>) => {
 const texts = (xml: string, options?: Partial<TokenizeOptions>) =>
   record(xml, options).pipe(
     Effect.map((events) =>
-      events.flatMap((event) => (event[0] === "text" ? [event[1]] : []))
+      events.flatMap((event) => {
+        if (event[0] === "text") {
+          return [event[1]];
+        }
+
+        return [];
+      })
     )
   );
 
@@ -60,7 +66,13 @@ const keptTexts = (xml: string) => {
     tokenize(xml, { ...recordingHandler(events), keepWhitespace: () => true })
   ).pipe(
     Effect.map(() =>
-      events.flatMap((event) => (event[0] === "text" ? [event[1]] : []))
+      events.flatMap((event) => {
+        if (event[0] === "text") {
+          return [event[1]];
+        }
+
+        return [];
+      })
     )
   );
 };
@@ -68,9 +80,13 @@ const keptTexts = (xml: string) => {
 const attributes = (xml: string) =>
   record(xml).pipe(
     Effect.map((events) =>
-      events.flatMap((event) =>
-        event[0] === "attribute" ? [[event[1], event[2]]] : []
-      )
+      events.flatMap((event) => {
+        if (event[0] === "attribute") {
+          return [[event[1], event[2]]];
+        }
+
+        return [];
+      })
     )
   );
 
@@ -778,7 +794,13 @@ describe("tokenize well-formedness", () => {
 
         expect(events).toContainEqual(["attribute", "b", "]]>", 3]);
         expect(
-          events.flatMap((event) => (event[0] === "text" ? [event[1]] : []))
+          events.flatMap((event) => {
+            if (event[0] === "text") {
+              return [event[1]];
+            }
+
+            return [];
+          })
         ).toStrictEqual(["x", "]]", "y", "]] >>"]);
       })
   );
@@ -965,8 +987,13 @@ type Token =
   | readonly ["open", string, readonly string[]]
   | readonly ["text", string];
 
-const qualified = (prefix: string, name: string) =>
-  prefix === "" ? name : `${prefix}:${name}`;
+const qualified = (prefix: string, name: string) => {
+  if (prefix === "") {
+    return name;
+  }
+
+  return `${prefix}:${name}`;
+};
 
 const libxml2Tokens = (node: XmlTreeNode | null): Token[] => {
   if (node === null) {

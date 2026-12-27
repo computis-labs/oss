@@ -27,8 +27,13 @@ describe("Scorer.label", () => {
     string | null
   >({
     actual: Option.fromNullishOr,
-    expected: (input) =>
-      input.expected === null ? Scorer.absent : Scorer.present(input.expected),
+    expected: (input) => {
+      if (input.expected === null) {
+        return Scorer.absent;
+      }
+
+      return Scorer.present(input.expected);
+    },
   });
 
   it.effect(
@@ -192,10 +197,13 @@ const invoiceFields: readonly Scorer.Field<Invoice>[] = [
   },
   {
     compare: Compare.tokenSimilarity(),
-    exclude: ({ actualValue }) =>
-      Option.exists(actualValue, (value) => value.endsWith("SPA"))
-        ? Option.some("legal form")
-        : Option.none(),
+    exclude: ({ actualValue }) => {
+      if (Option.exists(actualValue, (value) => value.endsWith("SPA"))) {
+        return Option.some("legal form");
+      }
+
+      return Option.none();
+    },
     group: "supplier",
     key: "denominazione",
     read: read("denominazione"),
@@ -314,10 +322,16 @@ describe("Scorer.fields", () => {
         fields: [
           {
             compare: Compare.exact(),
-            exclude: ({ actualValue, expectedValue }) =>
-              expectedValue === "placeholder" && Option.isNone(actualValue)
-                ? Option.some("known convention")
-                : Option.none(),
+            exclude: ({ actualValue, expectedValue }) => {
+              if (
+                expectedValue === "placeholder" &&
+                Option.isNone(actualValue)
+              ) {
+                return Option.some("known convention");
+              }
+
+              return Option.none();
+            },
             group: "fiscal",
             key: "natura",
             read: read("natura"),
@@ -445,8 +459,13 @@ describe("Scorer.fields", () => {
                 ),
               }).filter(([, values]) => values.length > 0)
             ),
-          rule: (path) =>
-            path.endsWith("Causale") ? Option.some("free text") : Option.none(),
+          rule: (path) => {
+            if (path.endsWith("Causale")) {
+              return Option.some("free text");
+            }
+
+            return Option.none();
+          },
         },
         onlyActual: Scorer.onlyActualPolicies.falsePositive,
       });
@@ -561,8 +580,13 @@ describe("Scorer.each", () => {
     },
     Scorer.label<string | null, Option.Option<string>>({
       actual: (output) => output,
-      expected: (invoice) =>
-        invoice === null ? Scorer.absent : Scorer.present(invoice),
+      expected: (invoice) => {
+        if (invoice === null) {
+          return Scorer.absent;
+        }
+
+        return Scorer.present(invoice);
+      },
     })
   );
 

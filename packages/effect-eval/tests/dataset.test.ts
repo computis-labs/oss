@@ -37,9 +37,13 @@ const files = (contents: ReadonlyMap<string, string>) => {
     FileSystem.layerNoop({
       readDirectory: (folder) =>
         Effect.succeed(
-          [...contents.keys()].flatMap((file) =>
-            file.startsWith(`${folder}/`) ? [file.slice(folder.length + 1)] : []
-          )
+          [...contents.keys()].flatMap((file) => {
+            if (file.startsWith(`${folder}/`)) {
+              return [file.slice(folder.length + 1)];
+            }
+
+            return [];
+          })
         ),
       readFileString: (file) =>
         Option.match(Option.fromNullishOr(contents.get(file)), {

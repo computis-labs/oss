@@ -254,11 +254,13 @@ describe("Eval.makeBatched", () => {
 
 describe("Eval inference", () => {
   it("also accepts the existing explicit error and service parameters for setup", () => {
-    const setup = Prefix.use((prefix) =>
-      prefix.value === ""
-        ? Effect.fail(new Cause.NoSuchElementError())
-        : Effect.succeed(prefix.value)
-    );
+    const setup = Prefix.use((prefix) => {
+      if (prefix.value === "") {
+        return Effect.fail(new Cause.NoSuchElementError());
+      }
+
+      return Effect.succeed(prefix.value);
+    });
 
     const single = Eval.make<
       string,
@@ -291,9 +293,13 @@ describe("Eval inference", () => {
       setup,
       task: (inputs, seeded) =>
         Effect.succeed(
-          inputs.map((input) =>
-            seeded === "ready" ? input.input : "not ready"
-          )
+          inputs.map((input) => {
+            if (seeded === "ready") {
+              return input.input;
+            }
+
+            return "not ready";
+          })
         ),
     });
 

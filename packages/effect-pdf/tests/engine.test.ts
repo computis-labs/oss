@@ -37,8 +37,13 @@ const pdfiumOnlyFileSystem = Layer.unwrap(
     const noop = FileSystem.makeNoop({});
 
     return FileSystem.layerNoop({
-      readFile: (file) =>
-        file === wasm ? Effect.succeed(bytes) : noop.readFile(file),
+      readFile: (file) => {
+        if (file === wasm) {
+          return Effect.succeed(bytes);
+        }
+
+        return noop.readFile(file);
+      },
     });
   }).pipe(Effect.provide(NodeServices.layer))
 );

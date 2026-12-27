@@ -42,11 +42,13 @@ export const bilevelScanPdf = async (pageCount: number) => {
   const height = Math.round((A4[1] / 72) * SCAN_DPI);
   const rowBytes = Math.ceil(width / 8);
 
-  const rows = Uint8Array.from({ length: rowBytes * height }, (_, index) =>
-    Math.floor(index / rowBytes) % 40 < 14 && (index % rowBytes) % 9 < 6
-      ? 0x81
-      : 0xff
-  );
+  const rows = Uint8Array.from({ length: rowBytes * height }, (_, index) => {
+    if (Math.floor(index / rowBytes) % 40 < 14 && (index % rowBytes) % 9 < 6) {
+      return 0x81;
+    }
+
+    return 0xff;
+  });
 
   const document = await PDFDocument.create();
 

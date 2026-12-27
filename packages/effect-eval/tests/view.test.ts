@@ -39,14 +39,22 @@ const everyBlock = (blocks: readonly Block[]): readonly Block[] =>
   ]);
 
 const sectionTitles = (blocks: readonly Block[]) =>
-  everyBlock(blocks).flatMap((block) =>
-    View.$is("Section")(block) ? [block.title] : []
-  );
+  everyBlock(blocks).flatMap((block) => {
+    if (View.$is("Section")(block)) {
+      return [block.title];
+    }
+
+    return [];
+  });
 
 const texts = (blocks: readonly Block[]) =>
-  everyBlock(blocks).flatMap((block) =>
-    View.$is("Text")(block) ? [block.text] : []
-  );
+  everyBlock(blocks).flatMap((block) => {
+    if (View.$is("Text")(block)) {
+      return [block.text];
+    }
+
+    return [];
+  });
 
 const tableWith = (blocks: readonly Block[], column: string) =>
   everyBlock(blocks)
@@ -498,10 +506,13 @@ describe("View.summary groups and case outcomes", () => {
                   })
                 )
             ),
-            task: (input) =>
-              input.id === "p2"
-                ? Effect.fail("generation failed")
-                : Effect.succeed(input.id),
+            task: (input) => {
+              if (input.id === "p2") {
+                return Effect.fail("generation failed");
+              }
+
+              return Effect.succeed(input.id);
+            },
             trials: 2,
           })
         );

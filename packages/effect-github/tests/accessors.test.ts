@@ -43,16 +43,21 @@ describe("module accessors", () => {
               repo: { owner: "computis-labs", repo: "computis" },
             }),
             ActionClientTest.make({
-              fetch: async (input) =>
-                new URL(input instanceof Request ? input.url : input)
-                  .pathname ===
-                "/repos/computis-labs/computis/issues/42/comments"
-                  ? await Promise.resolve(
-                      Response.json({ id: 7 }, { status: 201 })
-                    )
-                  : await Promise.resolve(
-                      Response.json({ message: "Not Found" }, { status: 404 })
-                    ),
+              fetch: async (input) => {
+                if (
+                  new URL(input instanceof Request ? input.url : input)
+                    .pathname ===
+                  "/repos/computis-labs/computis/issues/42/comments"
+                ) {
+                  return await Promise.resolve(
+                    Response.json({ id: 7 }, { status: 201 })
+                  );
+                }
+
+                return await Promise.resolve(
+                  Response.json({ message: "Not Found" }, { status: 404 })
+                );
+              },
             })
           )
         )

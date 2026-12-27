@@ -457,7 +457,13 @@ const answers = (keys: { readonly first?: string; readonly second?: string }) =>
     trials: 2,
   });
 
-const rightWhen = (id: string) => (id.length % 2 === 0 ? id : `not ${id}`);
+const rightWhen = (id: string) => {
+  if (id.length % 2 === 0) {
+    return id;
+  }
+
+  return `not ${id}`;
+};
 
 describe("Run.compare with composed scorers", () => {
   it.effect(

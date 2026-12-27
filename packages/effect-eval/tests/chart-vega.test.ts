@@ -157,10 +157,13 @@ describe("ChartVega warnings of a sensitive run", () => {
               expected: () => Scorer.present("x"),
             }),
             sensitive: true,
-            task: (input) =>
-              input.id === "a"
-                ? Effect.succeed(secret)
-                : Effect.fail(`failed on ${secret}`),
+            task: (input) => {
+              if (input.id === "a") {
+                return Effect.succeed(secret);
+              }
+
+              return Effect.fail(`failed on ${secret}`);
+            },
           })
         );
 

@@ -29,15 +29,19 @@ describe("ActionClient", () => {
     }).pipe(
       Effect.provide(
         ActionClientTest.make({
-          fetch: github((url) =>
-            url.pathname === "/repos/computis-labs/computis/issues/comments/7"
-              ? Response.json({
-                  body: "Looks good",
-                  id: 7,
-                  user: { login: "octocat" },
-                })
-              : Response.json({ message: "Not Found" }, { status: 404 })
-          ),
+          fetch: github((url) => {
+            if (
+              url.pathname === "/repos/computis-labs/computis/issues/comments/7"
+            ) {
+              return Response.json({
+                body: "Looks good",
+                id: 7,
+                user: { login: "octocat" },
+              });
+            }
+
+            return Response.json({ message: "Not Found" }, { status: 404 });
+          }),
         })
       )
     )
@@ -172,15 +176,17 @@ describe("ActionClient", () => {
     }).pipe(
       Effect.provide(
         ActionClientTest.make({
-          fetch: github((url) =>
-            url.searchParams.get("page") === "2"
-              ? Response.json([{ body: "second", id: 2 }])
-              : Response.json([{ body: "first", id: 1 }], {
-                  headers: {
-                    link: `<https://api.github.com/repos/computis-labs/computis/issues/12/comments?page=2>; rel="next"`,
-                  },
-                })
-          ),
+          fetch: github((url) => {
+            if (url.searchParams.get("page") === "2") {
+              return Response.json([{ body: "second", id: 2 }]);
+            }
+
+            return Response.json([{ body: "first", id: 1 }], {
+              headers: {
+                link: `<https://api.github.com/repos/computis-labs/computis/issues/12/comments?page=2>; rel="next"`,
+              },
+            });
+          }),
         })
       )
     )
