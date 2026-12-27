@@ -97,20 +97,23 @@ const decodeResponse = <S extends Schema.Top>(schema: S, method: string) =>
     )
   );
 
-const requestFailed = (method: string) => (cause: unknown) =>
-  cause instanceof ActionApiError
-    ? cause
-    : new ActionApiError({
-        cause,
-        description: thrownMessage(cause, "the request failed"),
-        method,
-        ...whenDefined(
-          Option.getOrUndefined(decodeHttpStatus(cause)),
-          ({ status }) => ({
-            status,
-          })
-        ),
-      });
+const requestFailed = (method: string) => (cause: unknown) => {
+  if (cause instanceof ActionApiError) {
+    return cause;
+  }
+
+  return new ActionApiError({
+    cause,
+    description: thrownMessage(cause, "the request failed"),
+    method,
+    ...whenDefined(
+      Option.getOrUndefined(decodeHttpStatus(cause)),
+      ({ status }) => ({
+        status,
+      })
+    ),
+  });
+};
 
 const make = (
   token: Redacted.Redacted,

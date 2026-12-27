@@ -66,10 +66,13 @@ const addAll = (target: Set<string>, source: ReadonlySet<string>) => {
   }
 };
 
-const identifierName = (value: unknown) =>
-  isNode(value) && value.type === "Identifier" && isString(value.name)
-    ? value.name
-    : undefined;
+const identifierName = (value: unknown) => {
+  if (isNode(value) && value.type === "Identifier" && isString(value.name)) {
+    return value.name;
+  }
+
+  return undefined;
+};
 
 const SIMPLE_INSTANCE_TYPES = new Set([
   "Date",

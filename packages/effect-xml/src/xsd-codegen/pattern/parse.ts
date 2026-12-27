@@ -77,10 +77,13 @@ const set = (value: CharSet.CharSet): RegexNode => ({
   set: CharSet.intersect(value, CharSet.XML_CHAR),
 });
 
-export const choice = (branches: readonly RegexNode[]): RegexNode =>
-  branches.length === 1 && branches[0] !== undefined
-    ? branches[0]
-    : { branches, kind: "choice" };
+export const choice = (branches: readonly RegexNode[]): RegexNode => {
+  if (branches.length === 1 && branches[0] !== undefined) {
+    return branches[0];
+  }
+
+  return { branches, kind: "choice" };
+};
 
 export const parse = (source: string): Parsed<RegexNode> => {
   const chars = Array.from(source.matchAll(CODE_POINTS), ([char]) => char);

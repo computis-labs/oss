@@ -19,11 +19,14 @@ const BYTE_MASK = 0xff;
 const ascii = new TextEncoder();
 
 const CRC_TABLE = Uint32Array.from({ length: BYTE_VALUES }, (_, byte) => {
-  const round = (crc: number, bits: number): number =>
-    bits === 0
-      ? crc
-      : // oxlint-disable-next-line no-bitwise -- CRC-32 is defined on bits
-        round(crc & 1 ? CRC_POLYNOMIAL ^ (crc >>> 1) : crc >>> 1, bits - 1);
+  const round = (crc: number, bits: number): number => {
+    if (bits === 0) {
+      return crc;
+    }
+
+    // oxlint-disable-next-line no-bitwise -- CRC-32 is defined on bits
+    return round(crc & 1 ? CRC_POLYNOMIAL ^ (crc >>> 1) : crc >>> 1, bits - 1);
+  };
 
   return round(byte, BITS_PER_BYTE);
 });
@@ -86,8 +89,13 @@ export const packBilevel = (
   const rowBytes = Math.ceil(width / BITS_PER_BYTE);
   const whole = Math.floor(width / BITS_PER_BYTE);
 
-  const lit = (at: number, weight: number) =>
-    (heap[at] ?? 0) >= INK_THRESHOLD ? weight : 0;
+  const lit = (at: number, weight: number) => {
+    if ((heap[at] ?? 0) >= INK_THRESHOLD) {
+      return weight;
+    }
+
+    return 0;
+  };
 
   const data = new Uint8Array(rowBytes * height);
 

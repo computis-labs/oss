@@ -77,8 +77,13 @@ interface Rendered {
   readonly source: string;
 }
 
-const groupChoice = (rendered: Rendered) =>
-  rendered.choice ? `(?:${rendered.source})` : rendered.source;
+const groupChoice = (rendered: Rendered) => {
+  if (rendered.choice) {
+    return `(?:${rendered.source})`;
+  }
+
+  return rendered.source;
+};
 
 const renderNode = (node: RegexNode, rendering: Rendering): Rendered => {
   if (node.kind === "sequence") {
@@ -107,7 +112,13 @@ const renderNode = (node: RegexNode, rendering: Rendering): Rendered => {
     const quantifier = Match.value({ max: node.max, min: node.min }).pipe(
       Match.when(
         ({ max, min }) => min === max,
-        ({ min }) => (min === 1 ? "" : `{${String(min)}}`)
+        ({ min }) => {
+          if (min === 1) {
+            return "";
+          }
+
+          return `{${String(min)}}`;
+        }
       ),
       Match.when(
         ({ max, min }) => min === 0 && max === 1,
@@ -115,7 +126,13 @@ const renderNode = (node: RegexNode, rendering: Rendering): Rendered => {
       ),
       Match.when(
         ({ max, min }) => max === undefined && min <= 1,
-        ({ min }) => (min === 0 ? "*" : "+")
+        ({ min }) => {
+          if (min === 0) {
+            return "*";
+          }
+
+          return "+";
+        }
       ),
       Match.orElse(
         ({ max, min }) =>

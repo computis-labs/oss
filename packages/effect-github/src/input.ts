@@ -16,7 +16,13 @@ export const YamlBoolean: Schema.Codec<boolean, string> = Schema.String.pipe(
   ),
   Schema.decodeTo(Schema.Boolean, {
     decode: SchemaGetter.transform((literal) => yamlTrue.has(literal)),
-    encode: SchemaGetter.transform((value) => (value ? "true" : "false")),
+    encode: SchemaGetter.transform((value) => {
+      if (value) {
+        return "true";
+      }
+
+      return "false";
+    }),
   })
 );
 

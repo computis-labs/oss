@@ -116,10 +116,13 @@ export const seededRandom = (seed: string) => {
   };
 };
 
-export const mean = (values: readonly number[]) =>
-  values.length === 0
-    ? 0
-    : values.reduce((total, value) => total + value, 0) / values.length;
+export const mean = (values: readonly number[]) => {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  return values.reduce((total, value) => total + value, 0) / values.length;
+};
 
 export const standardDeviation = (values: readonly number[]) => {
   if (values.length < 2) {

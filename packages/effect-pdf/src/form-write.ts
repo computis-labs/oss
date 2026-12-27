@@ -24,13 +24,15 @@ const NOT_AN_OPTION = -1;
 
 const valueToStore = (widget: Widget, value: PdfFieldValue) =>
   Match.value(value).pipe(
-    Match.when(Match.boolean, (checked) =>
-      widget.type === pdfFieldTypes.checkbox
-        ? Result.succeed<string | undefined>(
-            checked ? widget.exportValue : UNCHECKED
-          )
-        : Result.fail(widget.type)
-    ),
+    Match.when(Match.boolean, (checked) => {
+      if (widget.type === pdfFieldTypes.checkbox) {
+        return Result.succeed<string | undefined>(
+          checked ? widget.exportValue : UNCHECKED
+        );
+      }
+
+      return Result.fail(widget.type);
+    }),
     Match.when(Match.string, (text) =>
       Match.value(widget.type).pipe(
         Match.when(pdfFieldTypes.radio, () =>

@@ -210,9 +210,13 @@ export const emitScalar = (spec: SimpleSpec, node: XsdNode) =>
         const scalar: Scalar = {
           code: `Schema.String.check(${[...checks.map((check) => check.code), enumeration].join(", ")})`,
           helpers: [
-            ...checks.flatMap((check) =>
-              check.helper === undefined ? [] : [check.helper]
-            ),
+            ...checks.flatMap((check) => {
+              if (check.helper === undefined) {
+                return [];
+              }
+
+              return [check.helper];
+            }),
             "xsdEnumeration",
           ],
         };
@@ -391,9 +395,13 @@ export const emitScalar = (spec: SimpleSpec, node: XsdNode) =>
     if (lastEnumeration === undefined) {
       const scalar: Scalar = {
         code: `Schema.String.check(${checks.map((check) => check.code).join(", ")})`,
-        helpers: checks.flatMap((check) =>
-          check.helper === undefined ? [] : [check.helper]
-        ),
+        helpers: checks.flatMap((check) => {
+          if (check.helper === undefined) {
+            return [];
+          }
+
+          return [check.helper];
+        }),
       };
 
       return scalar;

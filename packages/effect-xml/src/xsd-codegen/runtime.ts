@@ -474,9 +474,13 @@ export const xsdDefault = <S extends XsdSimple>(
 
   return Schema.Union([self, Schema.Literal("")]).pipe(
     Schema.decodeTo(Schema.toType(self), {
-      decode: SchemaGetter.transform((text: S["Type"] | "") =>
-        text === "" ? decoded : text
-      ),
+      decode: SchemaGetter.transform((text: S["Type"] | "") => {
+        if (text === "") {
+          return decoded;
+        }
+
+        return text;
+      }),
       encode: SchemaGetter.passthroughSubtype(),
     })
   );

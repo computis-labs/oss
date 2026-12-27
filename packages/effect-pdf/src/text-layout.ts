@@ -65,13 +65,17 @@ export const layoutText = (
     lib.FPDFText_GetUnicode(textPage, index)
   );
 
-  const kept = codes.flatMap((code, index) =>
-    lib.FPDFText_IsGenerated(textPage, index) === GENERATED ||
-    (code < FIRST_PRINTABLE && code !== LINE_END_HYPHEN) ||
-    ZERO_WIDTH.test(String.fromCodePoint(code))
-      ? []
-      : [index]
-  );
+  const kept = codes.flatMap((code, index) => {
+    if (
+      lib.FPDFText_IsGenerated(textPage, index) === GENERATED ||
+      (code < FIRST_PRINTABLE && code !== LINE_END_HYPHEN) ||
+      ZERO_WIDTH.test(String.fromCodePoint(code))
+    ) {
+      return [];
+    }
+
+    return [index];
+  });
 
   const measured = kept.flatMap((index, position) => {
     const origin = charOrigin(lib, textPage, index);
@@ -179,11 +183,13 @@ export const layoutText = (
 
       return index === -1
         ? [...found, { anchor: run, runs: Arr.of(run) }]
-        : found.map((row, position) =>
-            position === index
-              ? { ...row, runs: Arr.append(row.runs, run) }
-              : row
-          );
+        : found.map((row, position) => {
+            if (position === index) {
+              return { ...row, runs: Arr.append(row.runs, run) };
+            }
+
+            return row;
+          });
     }
   );
 
@@ -226,9 +232,13 @@ export const layoutText = (
   });
 
   const turned = runs
-    .flatMap(({ horizontal, lineBreakBefore, text }) =>
-      horizontal ? [] : [lineBreakBefore ? `\n${text}` : text]
-    )
+    .flatMap(({ horizontal, lineBreakBefore, text }) => {
+      if (horizontal) {
+        return [];
+      }
+
+      return [lineBreakBefore ? `\n${text}` : text];
+    })
     .join("")
     .trim();
 

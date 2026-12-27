@@ -34,7 +34,13 @@ export const batchesOf = <A>(
   $match(execution, {
     Batched: ({ size }) => Array.chunksOf(items, size),
     PerCase: () => items.map((item) => Array.of(item)),
-    Whole: () => (Array.isReadonlyArrayNonEmpty(items) ? [items] : []),
+    Whole: () => {
+      if (Array.isReadonlyArrayNonEmpty(items)) {
+        return [items];
+      }
+
+      return [];
+    },
   });
 
 export const concurrencyOf = (execution: Execution) =>

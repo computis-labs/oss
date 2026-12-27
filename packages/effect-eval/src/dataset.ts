@@ -112,10 +112,13 @@ const caseItem = <A>(
 
 const entryItem =
   <A>(identify: Identify<A>) =>
-  (value: A | Skip): Item<A> =>
-    isSkip(value)
-      ? { entry: Result.fail(value), raw: Option.none() }
-      : caseItem(identify, value, Option.none());
+  (value: A | Skip): Item<A> => {
+    if (isSkip(value)) {
+      return { entry: Result.fail(value), raw: Option.none() };
+    }
+
+    return caseItem(identify, value, Option.none());
+  };
 
 const caseOf = <A>(item: Item<A>) => Result.getSuccess(item.entry);
 
@@ -378,11 +381,13 @@ export const sample =
 
       const head = `${options.stratifyBy ?? ""}${TAG_SEPARATOR}`;
 
-      const strata = Array.groupBy(shuffled, (item) =>
-        options.stratifyBy === undefined
-          ? ""
-          : (tagsOf(item).find((tag) => tag.startsWith(head)) ?? "")
-      );
+      const strata = Array.groupBy(shuffled, (item) => {
+        if (options.stratifyBy === undefined) {
+          return "";
+        }
+
+        return tagsOf(item).find((tag) => tag.startsWith(head)) ?? "";
+      });
 
       const size = Math.min(options.size, cases.length);
 

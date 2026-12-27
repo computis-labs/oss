@@ -83,12 +83,17 @@ Effect.runFork(
         runMain(Layer.launch(PdfWorkerServer.pipe(Layer.provide(runner))));
       })
     ),
-    Effect.catchTag("PlatformUnavailable", ({ cause, platform, reason }) =>
-      reason === "missing"
-        ? failWorker(
-            `The effect-pdf worker runs on an Effect platform package: install ${platform} next to @computis/effect-pdf.`
-          )
-        : failWorker(`The effect-pdf worker could not load ${platform}:`, cause)
-    )
+    Effect.catchTag("PlatformUnavailable", ({ cause, platform, reason }) => {
+      if (reason === "missing") {
+        return failWorker(
+          `The effect-pdf worker runs on an Effect platform package: install ${platform} next to @computis/effect-pdf.`
+        );
+      }
+
+      return failWorker(
+        `The effect-pdf worker could not load ${platform}:`,
+        cause
+      );
+    })
   )
 );

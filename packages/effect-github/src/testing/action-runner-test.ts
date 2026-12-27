@@ -15,8 +15,13 @@ export interface LogEntry {
 const trueInputs = new Set(["true", "True", "TRUE"]);
 const falseInputs = new Set(["false", "False", "FALSE"]);
 
-const messageText = (message: string | Error) =>
-  Predicate.isString(message) ? message : message.message;
+const messageText = (message: string | Error) => {
+  if (Predicate.isString(message)) {
+    return message;
+  }
+
+  return message.message;
+};
 
 export const make = (
   options: {
@@ -115,9 +120,13 @@ export const make = (
         return value
           .split("\n")
           .filter((line) => line !== "")
-          .map((line) =>
-            inputOptions?.trimWhitespace === false ? line : line.trim()
-          );
+          .map((line) => {
+            if (inputOptions?.trimWhitespace === false) {
+              return line;
+            }
+
+            return line.trim();
+          });
       }
     ),
     getState: (name) => Effect.sync(() => recording.state.get(name) ?? ""),

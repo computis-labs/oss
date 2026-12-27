@@ -77,13 +77,16 @@ const ATTRIBUTE_ENTITIES = new Map([
   ["<", "&lt;"],
 ]);
 
-export const escapeAttribute = (value: string) =>
-  ATTRIBUTE_SPECIAL.test(value)
-    ? value.replaceAll(
-        ATTRIBUTE_SPECIAL_ALL,
-        (char) => ATTRIBUTE_ENTITIES.get(char) ?? char
-      )
-    : value;
+export const escapeAttribute = (value: string) => {
+  if (ATTRIBUTE_SPECIAL.test(value)) {
+    return value.replaceAll(
+      ATTRIBUTE_SPECIAL_ALL,
+      (char) => ATTRIBUTE_ENTITIES.get(char) ?? char
+    );
+  }
+
+  return value;
+};
 
 const illegalAt = (value: string, path: string): XmlEncodeError | undefined => {
   const index = value.search(ILLEGAL);
@@ -170,8 +173,13 @@ export const makePlanEncoder = <S extends Encodable>(
 
   const pretty = indent !== "";
 
-  const newline = (depth: number) =>
-    pretty ? `\n${indent.repeat(depth)}` : "";
+  const newline = (depth: number) => {
+    if (pretty) {
+      return `\n${indent.repeat(depth)}`;
+    }
+
+    return "";
+  };
 
   const writers = new Map<ElementPlan, Map<number, ElementWriter>>();
 

@@ -1,7 +1,12 @@
 import { Array } from "effect";
 
-const digitClass = (low: string, high: string) =>
-  low === high ? low : `[${low}-${high}]`;
+const digitClass = (low: string, high: string) => {
+  if (low === high) {
+    return low;
+  }
+
+  return `[${low}-${high}]`;
+};
 
 const fixedWidthRange = (low: string, high: string): string => {
   if (low.length === 0) {

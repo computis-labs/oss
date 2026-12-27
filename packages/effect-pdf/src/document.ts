@@ -65,44 +65,45 @@ export const openDocument = (engine: PdfPool) =>
 
         const replicas = yield* SynchronizedRef.modifyEffect(
           replicaState,
-          (state) =>
-            state.edited
-              ? Effect.succeed<[readonly PdfWorkerLease[], ReplicaState]>([
-                  [],
-                  state,
-                ])
-              : Effect.reduce(
-                  Array.from({
-                    length: Math.max(0, wanted - 1 - state.replicas.length),
-                  }),
-                  () => state.replicas,
-                  (opened) =>
-                    engine
-                      .lease(
-                        new Set([
-                          primary.worker,
-                          ...opened.map(({ worker }) => worker),
-                        ]),
-                        openOn(retained)
-                      )
-                      .pipe(
-                        Scope.provide(documentScope),
-                        Effect.map(({ lease }) => [...opened, lease]),
-                        Effect.tapError((failure) =>
-                          Effect.logWarning("effectPdf.replica.unavailable", {
-                            reason: failure.message,
-                          })
-                        ),
-                        Effect.orElseSucceed(() => opened)
-                      )
-                ).pipe(
-                  Effect.map(
-                    (all): [readonly PdfWorkerLease[], ReplicaState] => [
-                      all,
-                      { edited: false, replicas: all },
-                    ]
+          (state) => {
+            if (state.edited) {
+              return Effect.succeed<[readonly PdfWorkerLease[], ReplicaState]>([
+                [],
+                state,
+              ]);
+            }
+
+            return Effect.reduce(
+              Array.from({
+                length: Math.max(0, wanted - 1 - state.replicas.length),
+              }),
+              () => state.replicas,
+              (opened) =>
+                engine
+                  .lease(
+                    new Set([
+                      primary.worker,
+                      ...opened.map(({ worker }) => worker),
+                    ]),
+                    openOn(retained)
                   )
-                )
+                  .pipe(
+                    Scope.provide(documentScope),
+                    Effect.map(({ lease }) => [...opened, lease]),
+                    Effect.tapError((failure) =>
+                      Effect.logWarning("effectPdf.replica.unavailable", {
+                        reason: failure.message,
+                      })
+                    ),
+                    Effect.orElseSucceed(() => opened)
+                  )
+            ).pipe(
+              Effect.map((all): [readonly PdfWorkerLease[], ReplicaState] => [
+                all,
+                { edited: false, replicas: all },
+              ])
+            );
+          }
         );
 
         return [primary, ...replicas.slice(0, wanted - 1)];

@@ -100,8 +100,13 @@ const registerMemoryProvider = Effect.runSync(
         },
       });
     }),
-    (exit) =>
-      Exit.isSuccess(exit) && exit.value ? Duration.infinity : Duration.zero
+    (exit) => {
+      if (Exit.isSuccess(exit) && exit.value) {
+        return Duration.infinity;
+      }
+
+      return Duration.zero;
+    }
   )
 );
 

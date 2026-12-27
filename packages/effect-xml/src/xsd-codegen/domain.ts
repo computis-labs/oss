@@ -40,10 +40,13 @@ export const parseDomainTarget = (target: string) => {
       });
 };
 
-export const describeDomainKey = (key: string) =>
-  !key.startsWith("xs:") && key.includes(".")
-    ? `element ${key}`
-    : `type ${key}`;
+export const describeDomainKey = (key: string) => {
+  if (!key.startsWith("xs:") && key.includes(".")) {
+    return `element ${key}`;
+  }
+
+  return `type ${key}`;
+};
 
 export const loadDomain = Effect.fn("XsdCodegen.loadDomain")(
   function* loadDomainObject(options: DomainOptions) {

@@ -338,11 +338,13 @@ export const make =
         const lossless = yield* encodeResult(result).pipe(
           Effect.flatMap((encoded) =>
             decodeResult(encoded).pipe(
-              Effect.map((decoded) =>
-                sameResult(decoded, result)
-                  ? Option.liftPredicate(encoded, isJson)
-                  : Option.none()
-              )
+              Effect.map((decoded) => {
+                if (sameResult(decoded, result)) {
+                  return Option.liftPredicate(encoded, isJson);
+                }
+
+                return Option.none();
+              })
             )
           ),
           Effect.orElseSucceed(() => Option.none<Schema.Json>())
@@ -389,11 +391,13 @@ export const make =
           Present: () =>
             judged(output, actual).pipe(
               Effect.exit,
-              Effect.flatMap((exit) =>
-                Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)
-                  ? Effect.orDie(Effect.failCause(exit.cause))
-                  : Effect.succeed(exit)
-              ),
+              Effect.flatMap((exit) => {
+                if (Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)) {
+                  return Effect.orDie(Effect.failCause(exit.cause));
+                }
+
+                return Effect.succeed(exit);
+              }),
               Effect.map((exit) => [
                 Exit.match(exit, {
                   onFailure: (cause) =>

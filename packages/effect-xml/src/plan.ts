@@ -18,8 +18,13 @@ type NodePlan = ElementPlan | LeafPlan;
 const LEAF: LeafPlan = { kind: "leaf" };
 const XML_NAME = /^[\p{L}_][\p{L}\p{N}_.-]*$/u;
 
-const at = (path: string, key: string) =>
-  path === "" ? key : `${path}.${key}`;
+const at = (path: string, key: string) => {
+  if (path === "") {
+    return key;
+  }
+
+  return `${path}.${key}`;
+};
 
 const fail = (path: string, message: string) =>
   Result.fail(new XmlPlanError({ message, path }));
@@ -34,12 +39,17 @@ const isLeafAst = (ast: SchemaAST.AST): boolean =>
     ast.types.length > 0 &&
     ast.types.every(isLeafAst));
 
-const absentMember = (ast: SchemaAST.AST) =>
-  SchemaAST.isUnion(ast)
-    ? ast.types.find(
-        (member) => SchemaAST.isUndefined(member) || SchemaAST.isNull(member)
-      )
-    : undefined;
+const absentMember = (
+  ast: SchemaAST.AST
+): SchemaAST.Null | SchemaAST.Undefined | undefined => {
+  if (SchemaAST.isUnion(ast)) {
+    return ast.types.find(
+      (member) => SchemaAST.isUndefined(member) || SchemaAST.isNull(member)
+    );
+  }
+
+  return undefined;
+};
 
 const failAbsent = (path: string, member: SchemaAST.AST) =>
   fail(
@@ -154,9 +164,13 @@ const mergeElements = (
 
         const arity: ChildArity = arities.has("many") ? "many" : single;
 
-        const elements = present.flatMap((child) =>
-          child.node.kind === "element" ? [child.node] : []
-        );
+        const elements = present.flatMap((child) => {
+          if (child.node.kind === "element") {
+            return [child.node];
+          }
+
+          return [];
+        });
 
         if (elements.length > 0 && elements.length < present.length) {
           return yield* fail(

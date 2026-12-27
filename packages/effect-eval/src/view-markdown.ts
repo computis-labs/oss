@@ -21,10 +21,13 @@ const NEWLINES = /\r?\n/gu;
 const escapeCell = (text: string) =>
   text.replaceAll(PIPE, "\\|").replaceAll(NEWLINES, " ");
 
-const withTone = (text: string, tone: Tone) =>
-  tone === tones.neutral
-    ? text
-    : `${{ bad: "❌", good: "✅", info: "ℹ️", warn: "⚠️" }[tone]} ${text}`;
+const withTone = (text: string, tone: Tone) => {
+  if (tone === tones.neutral) {
+    return text;
+  }
+
+  return `${{ bad: "❌", good: "✅", info: "ℹ️", warn: "⚠️" }[tone]} ${text}`;
+};
 
 export const table = (data: TableData) =>
   [
@@ -60,10 +63,13 @@ export const render = <E = never, R = never>(
           Effect.map(
             Option.match({
               onNone: () => table(fallback),
-              onSome: (drawn) =>
-                drawn.kind === drawingKinds.markdown
-                  ? drawn.content
-                  : fenced(drawn.content),
+              onSome: (drawn) => {
+                if (drawn.kind === drawingKinds.markdown) {
+                  return drawn.content;
+                }
+
+                return fenced(drawn.content);
+              },
             })
           )
         ),

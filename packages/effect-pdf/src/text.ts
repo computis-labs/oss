@@ -95,7 +95,14 @@ export const pageMatches = (handle: PdfHandle, page: number, pattern: RegExp) =>
           )
         );
 
-        const measured = boxes.flatMap((box) => (box === null ? [] : [box]));
+        const measured = boxes.flatMap((box) => {
+          if (box === null) {
+            return [];
+          }
+
+          return [box];
+        });
+
         const [first] = glyphs;
 
         const origin =
@@ -120,7 +127,13 @@ export const pageMatches = (handle: PdfHandle, page: number, pattern: RegExp) =>
       }
     );
 
-    const placed = matches.flatMap((match) => (match === null ? [] : [match]));
+    const placed = matches.flatMap((match) => {
+      if (match === null) {
+        return [];
+      }
+
+      return [match];
+    });
 
     return placed.length === matches.length
       ? Result.succeed(placed)

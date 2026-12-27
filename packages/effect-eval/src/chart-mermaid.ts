@@ -30,17 +30,20 @@ export const renderer = (): ChartRenderer => (charts) =>
         Charts.$match(chart, {
           CaseMap: () => Option.none(),
           CostVsAccuracy: () => Option.none(),
-          Delta: ({ rows, title }) =>
-            rows.length === 0
-              ? Option.none()
-              : Option.some(
-                  block([
-                    `  title ${quoted(title)}`,
-                    `  x-axis ${axis(rows.map((row) => row.metric))}`,
-                    `  y-axis "delta"`,
-                    `  bar ${values(rows.map((row) => row.value))}`,
-                  ])
-                ),
+          Delta: ({ rows, title }) => {
+            if (rows.length === 0) {
+              return Option.none();
+            }
+
+            return Option.some(
+              block([
+                `  title ${quoted(title)}`,
+                `  x-axis ${axis(rows.map((row) => row.metric))}`,
+                `  y-axis "delta"`,
+                `  bar ${values(rows.map((row) => row.value))}`,
+              ])
+            );
+          },
           Transitions: () => Option.none(),
           Trend: ({ metric, points, title }) => {
             const columns = Charts.trendColumns(points);
@@ -82,17 +85,20 @@ export const renderer = (): ChartRenderer => (charts) =>
                   .join(`${LINE_BREAK}${LINE_BREAK}`)
             );
           },
-          Variants: ({ bars, metric, title }) =>
-            bars.length === 0
-              ? Option.none()
-              : Option.some(
-                  block([
-                    `  title ${quoted(title)}`,
-                    `  x-axis ${axis(bars.map((bar) => bar.variant))}`,
-                    `  y-axis ${quoted(metric)} 0 --> 1`,
-                    `  bar ${values(bars.map((bar) => bar.value))}`,
-                  ])
-                ),
+          Variants: ({ bars, metric, title }) => {
+            if (bars.length === 0) {
+              return Option.none();
+            }
+
+            return Option.some(
+              block([
+                `  title ${quoted(title)}`,
+                `  x-axis ${axis(bars.map((bar) => bar.variant))}`,
+                `  y-axis ${quoted(metric)} 0 --> 1`,
+                `  bar ${values(bars.map((bar) => bar.value))}`,
+              ])
+            );
+          },
         })
       )
     ).pipe(

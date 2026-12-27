@@ -189,11 +189,13 @@ export const caseMap = (
   ];
 
   return names.map((name) => {
-    const columns = runs.flatMap((run) =>
-      run.variants.some((variant) => variant.variant === name)
-        ? Array.range(1, run.trials).map((trial) => columnOf(run, trial))
-        : []
-    );
+    const columns = runs.flatMap((run) => {
+      if (run.variants.some((variant) => variant.variant === name)) {
+        return Array.range(1, run.trials).map((trial) => columnOf(run, trial));
+      }
+
+      return [];
+    });
 
     const cells = runs.flatMap((run) =>
       run.variants

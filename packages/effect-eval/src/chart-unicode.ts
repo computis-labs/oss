@@ -85,8 +85,13 @@ const signed = (value: number) =>
 export const renderer = (
   options: { readonly color?: boolean } = {}
 ): ChartRenderer => {
-  const paint = (text: string, code: string) =>
-    options.color === true ? `${ESCAPE}${code}m${text}${RESET}` : text;
+  const paint = (text: string, code: string) => {
+    if (options.color === true) {
+      return `${ESCAPE}${code}m${text}${RESET}`;
+    }
+
+    return text;
+  };
 
   const palette = (series: number) =>
     whenDefined(options.color === true ? series : undefined, (count) => ({
@@ -283,10 +288,13 @@ export const renderer = (
           ),
           {
             ...palette(variants.length),
-            formatter: (value, helpers) =>
-              helpers.axis === "x"
-                ? (runs[Math.round(value)]?.label ?? "")
-                : value.toFixed(2),
+            formatter: (value, helpers) => {
+              if (helpers.axis === "x") {
+                return runs[Math.round(value)]?.label ?? "";
+              }
+
+              return value.toFixed(2);
+            },
             height: PLOT_HEIGHT,
             legend: { position: "right", series: variants },
             title,

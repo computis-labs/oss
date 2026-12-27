@@ -48,8 +48,13 @@ const siblingOf = (
   return statements[statements.indexOf(node) + offset];
 };
 
-const lastBranch = (node: ESTree.IfStatement): ESTree.IfStatement =>
-  node.alternate?.type === "IfStatement" ? lastBranch(node.alternate) : node;
+const lastBranch = (node: ESTree.IfStatement): ESTree.IfStatement => {
+  if (node.alternate?.type === "IfStatement") {
+    return lastBranch(node.alternate);
+  }
+
+  return node;
+};
 
 const previousCheck = (node: ESTree.IfStatement) => {
   if (node.parent?.type === "IfStatement" && node.parent.alternate === node) {

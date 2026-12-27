@@ -34,11 +34,13 @@ export const form = <
       const fields = yield* document.fields;
 
       const values = Object.fromEntries(
-        fields.flatMap(({ name, type, value }) =>
-          value === undefined || valuelessFieldTypes.has(type)
-            ? []
-            : [[name, value]]
-        )
+        fields.flatMap(({ name, type, value }) => {
+          if (value === undefined || valuelessFieldTypes.has(type)) {
+            return [];
+          }
+
+          return [[name, value]];
+        })
       );
 
       return yield* decode(values).pipe(

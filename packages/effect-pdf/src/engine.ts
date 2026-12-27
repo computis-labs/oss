@@ -102,13 +102,13 @@ const makePool = Effect.fn("PdfEngine.makePool")(function* makePool<R>(
                     (worker): Worker.Worker<O, I> => ({
                       run: (handler, options) =>
                         worker
-                          .run(
-                            (response) =>
-                              response === undefined
-                                ? Effect.void
-                                : handler(response),
-                            options
-                          )
+                          .run((response) => {
+                            if (response === undefined) {
+                              return Effect.void;
+                            }
+
+                            return handler(response);
+                          }, options)
                           .pipe(
                             Effect.tapError((cause) =>
                               Deferred.succeed(died, cause)
@@ -238,16 +238,21 @@ const makePool = Effect.fn("PdfEngine.makePool")(function* makePool<R>(
       Effect.raceFirst(Effect.flatMap(Deferred.await(connection.died), gone)),
       Effect.catchIf(
         isRpcClientError,
-        (error): Effect.Effect<never, PdfEngineError | PdfWorkerGone> =>
-          error.reason instanceof RpcClientError.RpcClientDefect
-            ? Effect.fail(workerFailure(error))
-            : gone(error)
+        (error): Effect.Effect<never, PdfEngineError | PdfWorkerGone> => {
+          if (error.reason instanceof RpcClientError.RpcClientDefect) {
+            return Effect.fail(workerFailure(error));
+          }
+
+          return gone(error);
+        }
       ),
-      Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? gone("The PDF worker connection closed.")
-          : Effect.failCause(cause)
-      )
+      Effect.catchCause((cause) => {
+        if (Cause.hasInterruptsOnly(cause)) {
+          return gone("The PDF worker connection closed.");
+        }
+
+        return Effect.failCause(cause);
+      })
     );
   });
 
@@ -268,22 +273,38 @@ const makePool = Effect.fn("PdfEngine.makePool")(function* makePool<R>(
   const reserve = (excluded: ReadonlySet<number>) =>
     SynchronizedRef.modify(loads, (current): [number, readonly number[]] => {
       const [least] = current
-        .flatMap((load, index) =>
-          excluded.has(index) ? [] : [{ index, load }]
-        )
+        .flatMap((load, index) => {
+          if (excluded.has(index)) {
+            return [];
+          }
+
+          return [{ index, load }];
+        })
         .toSorted((left, right) => left.load - right.load);
 
       const index = least?.index ?? 0;
 
       return [
         index,
-        current.map((load, position) => (position === index ? load + 1 : load)),
+        current.map((load, position) => {
+          if (position === index) {
+            return load + 1;
+          }
+
+          return load;
+        }),
       ];
     });
 
   const unreserve = (chosen: number) =>
     SynchronizedRef.update(loads, (current) =>
-      current.map((load, position) => (position === chosen ? load - 1 : load))
+      current.map((load, position) => {
+        if (position === chosen) {
+          return load - 1;
+        }
+
+        return load;
+      })
     );
 
   return {
@@ -341,9 +362,13 @@ const makePool = Effect.fn("PdfEngine.makePool")(function* makePool<R>(
           };
         }).pipe(
           Scope.provide(attemptScope),
-          Effect.onExit((exit) =>
-            Exit.isSuccess(exit) ? Effect.void : Scope.close(attemptScope, exit)
-          )
+          Effect.onExit((exit) => {
+            if (Exit.isSuccess(exit)) {
+              return Effect.void;
+            }
+
+            return Scope.close(attemptScope, exit);
+          })
         );
       });
 

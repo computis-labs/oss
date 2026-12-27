@@ -25,15 +25,23 @@ const EMPTY_SEGMENT = `${ESCAPE}_`;
 
 export const rootKey = "";
 
-export const keyOf = (segment: string) =>
-  segment === ""
-    ? EMPTY_SEGMENT
-    : segment
-        .replaceAll(ESCAPE, `${ESCAPE}${ESCAPE}`)
-        .replaceAll(PATH_SEPARATOR, `${ESCAPE}${PATH_SEPARATOR}`);
+export const keyOf = (segment: string) => {
+  if (segment === "") {
+    return EMPTY_SEGMENT;
+  }
 
-export const within = (parent: string, key: string) =>
-  key === rootKey ? keyOf(parent) : `${keyOf(parent)}${PATH_SEPARATOR}${key}`;
+  return segment
+    .replaceAll(ESCAPE, `${ESCAPE}${ESCAPE}`)
+    .replaceAll(PATH_SEPARATOR, `${ESCAPE}${PATH_SEPARATOR}`);
+};
+
+export const within = (parent: string, key: string) => {
+  if (key === rootKey) {
+    return keyOf(parent);
+  }
+
+  return `${keyOf(parent)}${PATH_SEPARATOR}${key}`;
+};
 
 export const pathKey = (path: string) =>
   path.split(PATH_SEPARATOR).map(keyOf).join(PATH_SEPARATOR);

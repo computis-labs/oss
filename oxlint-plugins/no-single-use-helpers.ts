@@ -58,13 +58,18 @@ const SOLE_CHILD_KEYS = new Map([
   ["TSQualifiedName", "left"],
 ]);
 
-const soleChildKey = (node: NodeLike) =>
-  (node.type === "Property" ||
-    node.type === "MemberExpression" ||
-    node.type === "TSPropertySignature") &&
-  node.computed !== false
-    ? undefined
-    : SOLE_CHILD_KEYS.get(node.type);
+const soleChildKey = (node: NodeLike) => {
+  if (
+    (node.type === "Property" ||
+      node.type === "MemberExpression" ||
+      node.type === "TSPropertySignature") &&
+    node.computed !== false
+  ) {
+    return undefined;
+  }
+
+  return SOLE_CHILD_KEYS.get(node.type);
+};
 
 const walk = (
   node: NodeLike,
@@ -161,10 +166,13 @@ const COMPUTED_VALUES = new Set([
   "TaggedTemplateExpression",
 ]);
 
-const unwrapTypeAssertions = (node: NodeLike): NodeLike =>
-  TYPE_WRAPPERS.has(node.type) && isNode(node.expression)
-    ? unwrapTypeAssertions(node.expression)
-    : node;
+const unwrapTypeAssertions = (node: NodeLike): NodeLike => {
+  if (TYPE_WRAPPERS.has(node.type) && isNode(node.expression)) {
+    return unwrapTypeAssertions(node.expression);
+  }
+
+  return node;
+};
 
 const computesValue = (node: NodeLike) => {
   let computes = false;
@@ -434,28 +442,32 @@ const variableCandidates = (
   scope: NodeLike,
   isCandidateValue: (init: unknown) => init is NodeLike
 ) =>
-  declaration.declarations.flatMap((declarator) =>
-    declarator.id.type === "Identifier" &&
-    isCandidateValue(declarator.init) &&
-    !(
-      isConstantValue(declarator.init) && declarator.id.typeAnnotation != null
-    ) &&
-    !(
-      isFunctionValue(declarator.init) &&
-      REDUCER_HOOK_NAME.test(declarator.id.name)
-    ) &&
-    !isTypePredicate(declarator.init)
-      ? [
-          {
-            ...counters(declarator, exported, scope),
-            id: declarator.id,
-            kind: isConstantValue(declarator.init)
-              ? ("constant" as const)
-              : ("helper" as const),
-          },
-        ]
-      : []
-  );
+  declaration.declarations.flatMap((declarator) => {
+    if (
+      declarator.id.type === "Identifier" &&
+      isCandidateValue(declarator.init) &&
+      !(
+        isConstantValue(declarator.init) && declarator.id.typeAnnotation != null
+      ) &&
+      !(
+        isFunctionValue(declarator.init) &&
+        REDUCER_HOOK_NAME.test(declarator.id.name)
+      ) &&
+      !isTypePredicate(declarator.init)
+    ) {
+      return [
+        {
+          ...counters(declarator, exported, scope),
+          id: declarator.id,
+          kind: isConstantValue(declarator.init)
+            ? ("constant" as const)
+            : ("helper" as const),
+        },
+      ];
+    }
+
+    return [];
+  });
 
 const isVariableDeclaration = (
   node: unknown

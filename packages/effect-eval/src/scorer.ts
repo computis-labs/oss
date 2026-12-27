@@ -160,7 +160,13 @@ export const set =
         compare: options.compare,
         expected: Match.valueTags(expected, {
           Absent: () => absent,
-          Present: ({ value }) => (value.length === 0 ? absent : expected),
+          Present: ({ value }) => {
+            if (value.length === 0) {
+              return absent;
+            }
+
+            return expected;
+          },
           Unknown: () => unknown,
         }),
         key: Option.match(Option.fromNullishOr(options.key), {
@@ -251,12 +257,16 @@ export const fields =
       );
 
       const known = Option.all({ actual, expectedValue }).pipe(
-        Option.flatMap((values) =>
-          Verdicts.of(observation) === verdicts.right
-            ? Option.none()
-            : (field.exclude?.({ ...values, actualValue, expected }) ??
-              Option.none())
-        )
+        Option.flatMap((values) => {
+          if (Verdicts.of(observation) === verdicts.right) {
+            return Option.none();
+          }
+
+          return (
+            field.exclude?.({ ...values, actualValue, expected }) ??
+            Option.none()
+          );
+        })
       );
 
       const reason = Option.firstSomeOf([

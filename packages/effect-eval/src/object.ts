@@ -1,9 +1,21 @@
 export const lookup = <V>(
   table: Readonly<Record<string, V>>,
   key: string
-): V | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
+): V | undefined => {
+  if (Object.hasOwn(table, key)) {
+    return table[key];
+  }
+
+  return undefined;
+};
 
 export const whenDefined = <T, U extends object>(
   value: T,
   factory: (value: NonNullable<T>) => U
-) => (value === undefined || value === null ? undefined : factory(value));
+): U | undefined => {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  return factory(value);
+};

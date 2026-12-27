@@ -80,16 +80,21 @@ export const readSchemaDocument = Effect.fn("XsdCodegen.readSchemaDocument")(
             url: source.url,
           }),
       }),
-      (document) =>
-        document.root.namespaceUri === XSD_NAMESPACE &&
-        document.root.name === "schema"
-          ? Effect.sync(() => toNode(document.root, ""))
-          : Effect.fail(
-              new XsdCodegenError({
-                message: "The document root is not an xs:schema element.",
-                path: source.url,
-              })
-            ),
+      (document) => {
+        if (
+          document.root.namespaceUri === XSD_NAMESPACE &&
+          document.root.name === "schema"
+        ) {
+          return Effect.sync(() => toNode(document.root, ""));
+        }
+
+        return Effect.fail(
+          new XsdCodegenError({
+            message: "The document root is not an xs:schema element.",
+            path: source.url,
+          })
+        );
+      },
       (document) =>
         Effect.sync(() => {
           document.dispose();

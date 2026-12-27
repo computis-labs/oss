@@ -297,11 +297,13 @@ export const compare = Effect.fn("Reporter.compare")(function* compareRuns(
       return Option.match(Option.fromNullishOr(reporter.compare), {
         onNone: () => Effect.succeed(Option.none<Exit.Exit<void, unknown>>()),
         onSome: (draw) =>
-          Effect.suspend(() =>
-            sensitive && !reporter.acceptsSensitive
-              ? draw(redactRun(base), redactRun(head))
-              : draw(base, head)
-          ).pipe(
+          Effect.suspend(() => {
+            if (sensitive && !reporter.acceptsSensitive) {
+              return draw(redactRun(base), redactRun(head));
+            }
+
+            return draw(base, head);
+          }).pipe(
             Effect.provideService(RedactsSensitive, !reporter.acceptsSensitive),
             Effect.provideService(SensitiveExposure, Option.some(exposed)),
             Effect.exit,
@@ -318,22 +320,29 @@ export const compare = Effect.fn("Reporter.compare")(function* compareRuns(
   );
 
   const broken = exits.flatMap(({ exit, quiet, reporter }) =>
-    Option.toArray(exit).flatMap((found) =>
-      Exit.isFailure(found) ? [{ exit: found, quiet, reporter }] : []
-    )
+    Option.toArray(exit).flatMap((found) => {
+      if (Exit.isFailure(found)) {
+        return [{ exit: found, quiet, reporter }];
+      }
+
+      return [];
+    })
   );
 
   yield* Effect.forEach(
     broken,
-    ({ exit, quiet, reporter }) =>
-      quiet
-        ? Effect.logWarning(
-            `The reporter ${reporter.name} failed to compare. ${UNLOGGED}`
-          )
-        : Effect.logWarning(
-            `The reporter ${reporter.name} failed to compare.`,
-            exit
-          ),
+    ({ exit, quiet, reporter }) => {
+      if (quiet) {
+        return Effect.logWarning(
+          `The reporter ${reporter.name} failed to compare. ${UNLOGGED}`
+        );
+      }
+
+      return Effect.logWarning(
+        `The reporter ${reporter.name} failed to compare.`,
+        exit
+      );
+    },
     { discard: true }
   );
   const requiredFailure = broken.find(({ reporter }) => reporter.required);

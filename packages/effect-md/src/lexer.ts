@@ -33,8 +33,13 @@ export const skipWhitespace = (source: string, from: number) => {
 export const unescapeString = (quoted: string) =>
   quoted.slice(1, -1).replaceAll(/\\(?<char>.)/gu, "$<char>");
 
-export const describeLexeme = (lexeme: Lexeme | undefined) =>
-  lexeme === undefined ? "nothing" : `'${lexeme.text}'`;
+export const describeLexeme = (lexeme: Lexeme | undefined) => {
+  if (lexeme === undefined) {
+    return "nothing";
+  }
+
+  return `'${lexeme.text}'`;
+};
 
 export const lex = (
   file: SourceFile,

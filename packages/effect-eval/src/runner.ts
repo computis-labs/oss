@@ -146,15 +146,18 @@ const taskUnit = (variant: string, trial: number, id: string) =>
 const scoreUnit = (variant: string, trial: number, id: string) =>
   JSON.stringify(["score", variant, trial, id]);
 
-export const validTrials = (trials: number) =>
-  Number.isInteger(trials) && trials > 0
-    ? Effect.succeed(trials)
-    : Effect.fail(
-        new EvalConfigError({
-          message: `The trials must be a positive integer, got ${String(trials)}.`,
-          path: "trials",
-        })
-      );
+export const validTrials = (trials: number) => {
+  if (Number.isInteger(trials) && trials > 0) {
+    return Effect.succeed(trials);
+  }
+
+  return Effect.fail(
+    new EvalConfigError({
+      message: `The trials must be a positive integer, got ${String(trials)}.`,
+      path: "trials",
+    })
+  );
+};
 
 const trialsOf = <A, O, E, DE, R, DR, SR>(
   self: Eval<A, O, E, DE, R, DR, SR>,
@@ -171,14 +174,20 @@ const select = <A, O, E, DE, R, DR, SR>(
   Dataset.load(
     pipe(
       self.dataset,
-      (dataset) =>
-        selection.filter === undefined
-          ? dataset
-          : Dataset.filter(selection.filter)(dataset),
-      (dataset) =>
-        selection.sample === undefined
-          ? dataset
-          : Dataset.sample(selection.sample)(dataset)
+      (dataset) => {
+        if (selection.filter === undefined) {
+          return dataset;
+        }
+
+        return Dataset.filter(selection.filter)(dataset);
+      },
+      (dataset) => {
+        if (selection.sample === undefined) {
+          return dataset;
+        }
+
+        return Dataset.sample(selection.sample)(dataset);
+      }
     )
   );
 
@@ -375,33 +384,39 @@ const execute = Effect.fn("Eval.execute")(function* executeRun<
 
       const finish = (passed: boolean, interrupted: boolean) =>
         Ref.getAndSet(ended, true).pipe(
-          Effect.flatMap((already) =>
-            already
-              ? Effect.void
-              : Effect.gen(function* emitFinished() {
-                  const now = yield* liveMillis;
-                  const failedReporters = yield* bus.failed;
-                  const pending = [...(yield* Ref.get(unreported)).values()];
-                  yield* bus.emit(
-                    eventBodies.RunFinished({
-                      durationMs: now - start,
-                      failedReporters,
-                      interrupted,
-                      passed,
-                      unreportedUsage: [
-                        ...new Set(pending.map((entry) => entry.variant)),
-                      ].map((variant) => ({
-                        usage: Usages.total(
-                          pending.flatMap((entry) =>
-                            entry.variant === variant ? [entry.usage] : []
-                          )
-                        ),
-                        variant,
-                      })),
-                    })
-                  );
+          Effect.flatMap((already) => {
+            if (already) {
+              return Effect.void;
+            }
+
+            return Effect.gen(function* emitFinished() {
+              const now = yield* liveMillis;
+              const failedReporters = yield* bus.failed;
+              const pending = [...(yield* Ref.get(unreported)).values()];
+              yield* bus.emit(
+                eventBodies.RunFinished({
+                  durationMs: now - start,
+                  failedReporters,
+                  interrupted,
+                  passed,
+                  unreportedUsage: [
+                    ...new Set(pending.map((entry) => entry.variant)),
+                  ].map((variant) => ({
+                    usage: Usages.total(
+                      pending.flatMap((entry) => {
+                        if (entry.variant === variant) {
+                          return [entry.usage];
+                        }
+
+                        return [];
+                      })
+                    ),
+                    variant,
+                  })),
                 })
-          ),
+              );
+            });
+          }),
           Effect.uninterruptible
         );
 
@@ -735,9 +750,13 @@ const execute = Effect.fn("Eval.execute")(function* executeRun<
           .pipe(
             Effect.andThen(restore(body)),
             Effect.exit,
-            Effect.tap((outcome) =>
-              Exit.isSuccess(outcome) ? Effect.void : finish(false, true)
-            ),
+            Effect.tap((outcome) => {
+              if (Exit.isSuccess(outcome)) {
+                return Effect.void;
+              }
+
+              return finish(false, true);
+            }),
             Effect.flatMap((outcome) =>
               bus.close.pipe(
                 Effect.exit,
@@ -802,11 +821,13 @@ const runWith = Effect.fn("Eval.run")(function* runEval<
     judgements: () => [],
     open: (_variant, _trial) =>
       Effect.exit(self.prepare).pipe(
-        Effect.flatMap((prepared) =>
-          Exit.isFailure(prepared) && Cause.hasInterrupts(prepared.cause)
-            ? Effect.orDie(Effect.failCause(prepared.cause))
-            : Effect.succeed(prepared)
-        ),
+        Effect.flatMap((prepared) => {
+          if (Exit.isFailure(prepared) && Cause.hasInterrupts(prepared.cause)) {
+            return Effect.orDie(Effect.failCause(prepared.cause));
+          }
+
+          return Effect.succeed(prepared);
+        }),
         Effect.map((prepared): Obtain<A, O, R> =>
           Exit.match(prepared, {
             onFailure: (cause) => (batch) =>
@@ -847,32 +868,38 @@ const runWith = Effect.fn("Eval.run")(function* runEval<
                     Effect.suspend(() => runner(batch));
 
                   const attempt: Effect.Effect<readonly O[], unknown, R> =
-                    Ref.modify(calls, (used): readonly [boolean, number] =>
-                      maxCalls !== undefined && used >= maxCalls
-                        ? [false, used]
-                        : [true, used + 1]
-                    ).pipe(
-                      Effect.flatMap((allowed) =>
-                        allowed
-                          ? Ref.get(recordedCalls).pipe(
-                              Effect.flatMap((before) =>
-                                task().pipe(
-                                  Effect.onInterrupt(() =>
-                                    Ref.get(recordedCalls).pipe(
-                                      Effect.flatMap((after) =>
-                                        after === before
-                                          ? meter.record(
-                                              Usages.fromRecorded({})
-                                            )
-                                          : Effect.void
-                                      )
-                                    )
+                    Ref.modify(calls, (used): readonly [boolean, number] => {
+                      if (maxCalls !== undefined && used >= maxCalls) {
+                        return [false, used];
+                      }
+
+                      return [true, used + 1];
+                    }).pipe(
+                      Effect.flatMap((allowed) => {
+                        if (allowed) {
+                          return Ref.get(recordedCalls).pipe(
+                            Effect.flatMap((before) =>
+                              task().pipe(
+                                Effect.onInterrupt(() =>
+                                  Ref.get(recordedCalls).pipe(
+                                    Effect.flatMap((after) => {
+                                      if (after === before) {
+                                        return meter.record(
+                                          Usages.fromRecorded({})
+                                        );
+                                      }
+
+                                      return Effect.void;
+                                    })
                                   )
                                 )
                               )
                             )
-                          : Effect.fail(exhausted)
-                      )
+                          );
+                        }
+
+                        return Effect.fail(exhausted);
+                      })
                     );
 
                   const timed: Effect.Effect<readonly O[], unknown, R> =
@@ -1023,7 +1050,13 @@ export const rescoreRun = Effect.fn("Eval.rescoreRun")(function* rescoreStored<
         Option.fromNullishOr(stored.get(outputKey(variant, trial, id))),
         {
           onNone: () => [],
-          onSome: (output) => (isFresh(output, id) ? output.judgements : []),
+          onSome: (output) => {
+            if (isFresh(output, id)) {
+              return output.judgements;
+            }
+
+            return [];
+          },
         }
       ),
     open: (variant, trial) =>
@@ -1037,10 +1070,13 @@ export const rescoreRun = Effect.fn("Eval.rescoreRun")(function* rescoreStored<
               ),
               {
                 onNone: () => Effect.succeed(Result.fail(NOT_STORED)),
-                onSome: (output) =>
-                  isFresh(output, input.id)
-                    ? decode(output)
-                    : Effect.succeed(Result.fail(STALE)),
+                onSome: (output) => {
+                  if (isFresh(output, input.id)) {
+                    return decode(output);
+                  }
+
+                  return Effect.succeed(Result.fail(STALE));
+                },
               }
             )
           ),

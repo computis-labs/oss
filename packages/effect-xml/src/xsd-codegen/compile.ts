@@ -357,13 +357,15 @@ export const compileSchema = (
         const identifier =
           declarations.get(key)?.identifier ?? allocate(preferred);
 
-        return yield* declare(key, identifier, inline, () =>
-          inline.local === "simpleType"
-            ? Result.flatMap(simpleSpec(inline), (spec) =>
-                buildSimple(inline, spec)
-              )
-            : buildComplex(inline, identifier)
-        );
+        return yield* declare(key, identifier, inline, () => {
+          if (inline.local === "simpleType") {
+            return Result.flatMap(simpleSpec(inline), (spec) =>
+              buildSimple(inline, spec)
+            );
+          }
+
+          return buildComplex(inline, identifier);
+        });
       });
 
     const elementTarget = (

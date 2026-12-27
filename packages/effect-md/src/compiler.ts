@@ -114,16 +114,18 @@ const flush = (emitter: Emitter) => {
     only !== undefined && pieces.length === 1
       ? only.value
       : `\`${pieces
-          .map((piece) =>
-            piece.isStatic
-              ? piece.value
-                  .replaceAll("\\", "\\\\")
-                  .replaceAll("`", "\\`")
-                  .replaceAll("${", "\\${")
-                  .replaceAll("\n", "\\n")
-                  .replaceAll("\r", "\\r")
-              : `\${${piece.value}}`
-          )
+          .map((piece) => {
+            if (piece.isStatic) {
+              return piece.value
+                .replaceAll("\\", "\\\\")
+                .replaceAll("`", "\\`")
+                .replaceAll("${", "\\${")
+                .replaceAll("\n", "\\n")
+                .replaceAll("\r", "\\r");
+            }
+
+            return `\${${piece.value}}`;
+          })
           .join("")}\``;
 
   const code = pieces.every((piece) => piece.isStatic)
@@ -166,10 +168,13 @@ const fresh = (counter: { value: number }) => {
 const usesIdentifier = (code: string, identifier: string) =>
   new RegExp(`${identifier.replaceAll("$", "\\$")}\\b`, "u").test(code);
 
-const normalizeType = (node: Ast.TypeNode, optional: boolean): ValueType =>
-  Predicate.isTagged(node, "NullOr")
-    ? { node: node.type, nullable: true, optional }
-    : { node, nullable: false, optional };
+const normalizeType = (node: Ast.TypeNode, optional: boolean): ValueType => {
+  if (Predicate.isTagged(node, "NullOr")) {
+    return { node: node.type, nullable: true, optional };
+  }
+
+  return { node, nullable: false, optional };
+};
 
 const describeType = (node: Ast.TypeNode): string =>
   Match.valueTags(node, {
@@ -181,10 +186,13 @@ const describeType = (node: Ast.TypeNode): string =>
     Struct: () => "a struct",
   });
 
-const displayName = (value: Ast.ValueExpression) =>
-  Predicate.isTagged(value, "Data")
-    ? `@${value.name}`
-    : [value.root, ...value.segments].join(".");
+const displayName = (value: Ast.ValueExpression) => {
+  if (Predicate.isTagged(value, "Data")) {
+    return `@${value.name}`;
+  }
+
+  return [value.root, ...value.segments].join(".");
+};
 
 const isMissing = (binding: Binding) =>
   binding.type.optional || binding.type.nullable;
@@ -552,18 +560,19 @@ const emitCondition = (
             ? [`Runtime.isFilled(${expression})`]
             : Match.valueTags(node, {
                 Array: () => [`${expression}.length > 0`],
-                Literal: (literalType) =>
-                  literalType.values.every(Predicate.isBoolean)
-                    ? [expression]
-                    : literalType.values
-                        .filter(
-                          (value) =>
-                            value === false || value === 0 || value === ""
-                        )
-                        .map(
-                          (value) =>
-                            `${expression} !== ${JSON.stringify(value)}`
-                        ),
+                Literal: (literalType) => {
+                  if (literalType.values.every(Predicate.isBoolean)) {
+                    return [expression];
+                  }
+
+                  return literalType.values
+                    .filter(
+                      (value) => value === false || value === 0 || value === ""
+                    )
+                    .map(
+                      (value) => `${expression} !== ${JSON.stringify(value)}`
+                    );
+                },
                 NullOr: () => [],
                 Primitive: (primitiveType) => {
                   const fill = lookup(
@@ -1156,18 +1165,30 @@ const emitNodes = (
 const schemaCode = (node: Ast.TypeNode): string =>
   Match.valueTags(node, {
     Array: (array) => `Schema.Array(${schemaCode(array.element)})`,
-    Literal: (literal) =>
-      literal.values.length === 1
-        ? `Schema.Literal(${JSON.stringify(literal.values[0])})`
-        : `Schema.Literals([${literal.values.map((value) => JSON.stringify(value)).join(", ")}])`,
+    Literal: (literal) => {
+      if (literal.values.length === 1) {
+        return `Schema.Literal(${JSON.stringify(literal.values[0])})`;
+      }
+
+      return `Schema.Literals([${literal.values.map((value) => JSON.stringify(value)).join(", ")}])`;
+    },
     NullOr: (nullable) => `Schema.NullOr(${schemaCode(nullable.type)})`,
-    Primitive: (primitiveType) =>
-      primitiveType.name === PrimitiveTypes.File
-        ? "Runtime.File"
-        : `Schema.${primitiveType.name}`,
+    Primitive: (primitiveType) => {
+      if (primitiveType.name === PrimitiveTypes.File) {
+        return "Runtime.File";
+      }
+
+      return `Schema.${primitiveType.name}`;
+    },
     Struct: (struct) =>
       `Schema.Struct({ ${struct.fields
-        .toSorted((left, right) => (left.name < right.name ? -1 : 1))
+        .toSorted((left, right) => {
+          if (left.name < right.name) {
+            return -1;
+          }
+
+          return 1;
+        })
         .map((field) => {
           const code = schemaCode(field.type);
 
@@ -1201,7 +1222,13 @@ export const compile = (
     );
 
     const documents: ReadonlyMap<string, SourceDocument> = new Map(
-      parsed.toSorted(([left], [right]) => (left < right ? -1 : 1))
+      parsed.toSorted(([left], [right]) => {
+        if (left < right) {
+          return -1;
+        }
+
+        return 1;
+      })
     );
 
     const runtime = options.runtime ?? defaultRuntime;
@@ -1491,7 +1518,13 @@ export const compile = (
           }
 
           return [...entries]
-            .toSorted(([left], [right]) => (left < right ? -1 : 1))
+            .toSorted(([left], [right]) => {
+              if (left < right) {
+                return -1;
+              }
+
+              return 1;
+            })
             .map(([, code]) => code)
             .join("\n");
         };

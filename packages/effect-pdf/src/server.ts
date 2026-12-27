@@ -79,16 +79,18 @@ export const PdfRpcHandlers = PdfRpcs.toLayer(
             document,
             ({ handle, signatureFields }) =>
               readFields(handle, signatureFields).pipe(
-                Result.flatMap((fields) =>
-                  fields.some(({ name }) => name === field.name)
-                    ? Result.fail(
-                        new PdfFormError({
-                          field: field.name,
-                          message: `The document already has a field named "${field.name}".`,
-                        })
-                      )
-                    : createSignatureField(handle, field)
-                )
+                Result.flatMap((fields) => {
+                  if (fields.some(({ name }) => name === field.name)) {
+                    return Result.fail(
+                      new PdfFormError({
+                        field: field.name,
+                        message: `The document already has a field named "${field.name}".`,
+                      })
+                    );
+                  }
+
+                  return createSignatureField(handle, field);
+                })
               )
           );
 

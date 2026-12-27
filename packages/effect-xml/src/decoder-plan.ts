@@ -64,9 +64,13 @@ export const toNode = (
     attributes: plan.attributes,
     children,
     lists,
-    required: plan.sequence.flatMap((child) =>
-      child.arity === "many" && !child.optional ? [child.name] : []
-    ),
+    required: plan.sequence.flatMap((child) => {
+      if (child.arity === "many" && !child.optional) {
+        return [child.name];
+      }
+
+      return [];
+    }),
     sequence,
   };
 
@@ -103,7 +107,10 @@ export const store = (parent: Frame, child: Step, value: XmlValue) => {
   }
 };
 
-export const segment = (child: Step, parent: Frame | undefined) =>
-  child.many
-    ? `${child.name}[${String(parent?.lists?.[child.slot]?.length ?? 0)}]`
-    : child.name;
+export const segment = (child: Step, parent: Frame | undefined) => {
+  if (child.many) {
+    return `${child.name}[${String(parent?.lists?.[child.slot]?.length ?? 0)}]`;
+  }
+
+  return child.name;
+};

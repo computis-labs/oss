@@ -7,8 +7,13 @@ import {
   ActionSummaryErrorReason,
 } from "../errors/action-summary-error.ts";
 
-const attribute = (name: string, value: string | number | undefined) =>
-  value === undefined ? "" : ` ${name}="${value}"`;
+const attribute = (name: string, value: string | number | undefined) => {
+  if (value === undefined) {
+    return "";
+  }
+
+  return ` ${name}="${value}"`;
+};
 
 export const make = (
   options: { readonly writeError?: string; readonly clearError?: string } = {}
@@ -65,19 +70,22 @@ export const make = (
 
       return summary.addRaw(`<table>${body}</table>\n`);
     },
-    clear: () =>
-      options.clearError === undefined
-        ? Effect.sync(() => {
-            chunks.splice(0);
+    clear: () => {
+      if (options.clearError === undefined) {
+        return Effect.sync(() => {
+          chunks.splice(0);
 
-            return summary;
-          })
-        : Effect.fail(
-            new ActionSummaryError({
-              description: options.clearError,
-              reason: ActionSummaryErrorReason.WriteFailed,
-            })
-          ),
+          return summary;
+        });
+      }
+
+      return Effect.fail(
+        new ActionSummaryError({
+          description: options.clearError,
+          reason: ActionSummaryErrorReason.WriteFailed,
+        })
+      );
+    },
     emptyBuffer: () => {
       chunks.splice(0);
 
@@ -85,15 +93,18 @@ export const make = (
     },
     isEmptyBuffer: () => chunks.every((chunk) => chunk === ""),
     stringify: () => chunks.join(""),
-    write: () =>
-      options.writeError === undefined
-        ? Effect.succeed(summary)
-        : Effect.fail(
-            new ActionSummaryError({
-              description: options.writeError,
-              reason: ActionSummaryErrorReason.WriteFailed,
-            })
-          ),
+    write: () => {
+      if (options.writeError === undefined) {
+        return Effect.succeed(summary);
+      }
+
+      return Effect.fail(
+        new ActionSummaryError({
+          description: options.writeError,
+          reason: ActionSummaryErrorReason.WriteFailed,
+        })
+      );
+    },
   };
 
   return {

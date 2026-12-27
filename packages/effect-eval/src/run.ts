@@ -104,8 +104,13 @@ export const succeededObservations = (run: Run): readonly Scored[] => {
   );
 };
 
-const measured = (values: readonly number[]) =>
-  values.length === 0 ? Option.none<readonly number[]>() : Option.some(values);
+const measured = (values: readonly number[]) => {
+  if (values.length === 0) {
+    return Option.none<readonly number[]>();
+  }
+
+  return Option.some(values);
+};
 
 export const variantRun = (
   variant: string,
@@ -118,9 +123,13 @@ export const variantRun = (
 
   const perTrial = Array.makeBy(trials, (index) =>
     Metric.summary(
-      observations.flatMap((item) =>
-        item.trial === index + 1 ? [item.observation] : []
-      )
+      observations.flatMap((item) => {
+        if (item.trial === index + 1) {
+          return [item.observation];
+        }
+
+        return [];
+      })
     )
   );
 
@@ -288,21 +297,23 @@ export const fold = Effect.fn("Run.fold")(function* foldEvents(
       onNone: () => [],
       onSome: (event) => event.failedReporters,
     }),
-    gates: events.flatMap((event) =>
-      isGateEvaluated(event)
-        ? [
-            {
-              actual: event.actual,
-              gate: event.gate,
-              passed: event.passed,
-              scope: event.scope,
-              threshold: event.threshold,
-              variant: event.variant,
-              violations: event.violations,
-            },
-          ]
-        : []
-    ),
+    gates: events.flatMap((event) => {
+      if (isGateEvaluated(event)) {
+        return [
+          {
+            actual: event.actual,
+            gate: event.gate,
+            passed: event.passed,
+            scope: event.scope,
+            threshold: event.threshold,
+            variant: event.variant,
+            violations: event.violations,
+          },
+        ];
+      }
+
+      return [];
+    }),
     git: started.git,
     id: started.runId,
     interrupted: Option.match(finished, {
@@ -325,9 +336,13 @@ export const fold = Effect.fn("Run.fold")(function* foldEvents(
     plan: started.plan,
     rescoreOf: started.rescoreOf,
     sensitive: started.sensitive,
-    skipped: events.flatMap((event) =>
-      isCaseSkipped(event) ? [{ id: event.id, reason: event.reason }] : []
-    ),
+    skipped: events.flatMap((event) => {
+      if (isCaseSkipped(event)) {
+        return [{ id: event.id, reason: event.reason }];
+      }
+
+      return [];
+    }),
     startedAt: started.at,
     trials: started.trials,
     variants,
@@ -525,16 +540,18 @@ export const compare = (run: Run, baseline: Run): Comparison => {
     removed: unpaired(before, after),
     run: run.id,
     transitions: names.flatMap((name) => {
-      const own = transitions.flatMap((transition) =>
-        transition.variant === name
-          ? Option.toArray(
-              Option.all([
-                Verdicts.classOf(transition.before.observation),
-                Verdicts.classOf(transition.after.observation),
-              ])
-            )
-          : []
-      );
+      const own = transitions.flatMap((transition) => {
+        if (transition.variant === name) {
+          return Option.toArray(
+            Option.all([
+              Verdicts.classOf(transition.before.observation),
+              Verdicts.classOf(transition.after.observation),
+            ])
+          );
+        }
+
+        return [];
+      });
 
       return classes.flatMap((from) =>
         classes.map((to) => ({

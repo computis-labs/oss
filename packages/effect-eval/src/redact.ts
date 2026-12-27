@@ -12,13 +12,16 @@ export const SensitiveExposure = Context.Reference<
   Option.Option<MutableRef.MutableRef<boolean>>
 >("effect-eval/SensitiveExposure", { defaultValue: () => Option.none() });
 
-export const exposing = (run: Run) =>
-  run.sensitive
-    ? SensitiveExposure.pipe(
-        Effect.map(Option.map((exposed) => MutableRef.set(exposed, true))),
-        Effect.asVoid
-      )
-    : Effect.void;
+export const exposing = (run: Run) => {
+  if (run.sensitive) {
+    return SensitiveExposure.pipe(
+      Effect.map(Option.map((exposed) => MutableRef.set(exposed, true))),
+      Effect.asVoid
+    );
+  }
+
+  return Effect.void;
+};
 
 export const RedactsSensitive = Context.Reference<boolean>(
   "effect-eval/RedactsSensitive",

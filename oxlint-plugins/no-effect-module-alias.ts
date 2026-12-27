@@ -3,10 +3,13 @@ import type { ESTree } from "@oxlint/plugins";
 
 const unaliasedModules = new Set(["Array", "Record", "String"]);
 
-const importedName = (specifier: ESTree.ImportSpecifier) =>
-  specifier.imported.type === "Identifier"
-    ? specifier.imported.name
-    : specifier.imported.value;
+const importedName = (specifier: ESTree.ImportSpecifier) => {
+  if (specifier.imported.type === "Identifier") {
+    return specifier.imported.name;
+  }
+
+  return specifier.imported.value;
+};
 
 const noEffectModuleAlias = defineRule({
   create: (context) => ({

@@ -102,10 +102,13 @@ export const firstOf =
     Effect.reduce(
       renderers,
       () => Option.none<Drawing>(),
-      (found, renderer) =>
-        Option.isSome(found)
-          ? Effect.succeed(found)
-          : drawWith(renderer)(charts, options)
+      (found, renderer) => {
+        if (Option.isSome(found)) {
+          return Effect.succeed(found);
+        }
+
+        return drawWith(renderer)(charts, options);
+      }
     );
 
 const DIGITS = 3;
@@ -128,7 +131,13 @@ export const table = (
   Table({
     columns,
     rows: rows.map((row) =>
-      row.map((value) => (Predicate.isString(value) ? cell(value) : value))
+      row.map((value) => {
+        if (Predicate.isString(value)) {
+          return cell(value);
+        }
+
+        return value;
+      })
     ),
   });
 
@@ -285,10 +294,16 @@ export const observationTable = (scored: readonly Scored[]) => {
           ? entry.observation.excluded
           : Option.none<string>(),
         {
-          onNone: () =>
-            verdict === verdicts.right && Option.isSome(entry.observation.gap)
-              ? `${verdict} (gap closed)`
-              : verdict,
+          onNone: () => {
+            if (
+              verdict === verdicts.right &&
+              Option.isSome(entry.observation.gap)
+            ) {
+              return `${verdict} (gap closed)`;
+            }
+
+            return verdict;
+          },
           onSome: (reason) => `${verdict}(${reason})`,
         }
       );
@@ -431,7 +446,13 @@ export const summary = (
               `${variant.variant}: ${String(variant.usage.calls)} calls, ${String(
                 variant.usage.inputTokens + variant.usage.outputTokens
               )} tokens${Option.match(variant.usage.costUsd, {
-                onNone: () => (variant.usage.calls > 0 ? ", cost unknown" : ""),
+                onNone: () => {
+                  if (variant.usage.calls > 0) {
+                    return ", cost unknown";
+                  }
+
+                  return "";
+                },
                 onSome: (cost) => `, $${cost.toFixed(DIGITS)}`,
               })}, ${(variant.durationMs / MILLIS_PER_SECOND).toFixed(1)} s`
           )
@@ -707,37 +728,40 @@ export const summary = (
   ]);
 };
 
-const listed = (title: string, scored: readonly Scored[]) =>
-  scored.length === 0
-    ? []
-    : [
-        Section({
-          children: Array.flatten([
-            [
-              Table({
-                columns: ["observation", "verdict"],
-                rows: scored.slice(0, Runs.LISTED_LIMIT).map((entry) => {
-                  const verdict = Verdicts.of(entry.observation);
+const listed = (title: string, scored: readonly Scored[]) => {
+  if (scored.length === 0) {
+    return [];
+  }
 
-                  return [
-                    cell(Runs.observationLabel(entry)),
-                    cell(verdict, verdictTones[verdict]),
-                  ];
-                }),
+  return [
+    Section({
+      children: Array.flatten([
+        [
+          Table({
+            columns: ["observation", "verdict"],
+            rows: scored.slice(0, Runs.LISTED_LIMIT).map((entry) => {
+              const verdict = Verdicts.of(entry.observation);
+
+              return [
+                cell(Runs.observationLabel(entry)),
+                cell(verdict, verdictTones[verdict]),
+              ];
+            }),
+          }),
+        ],
+        scored.length > Runs.LISTED_LIMIT
+          ? [
+              Text({
+                text: `+${String(scored.length - Runs.LISTED_LIMIT)} more`,
+                tone: tones.neutral,
               }),
-            ],
-            scored.length > Runs.LISTED_LIMIT
-              ? [
-                  Text({
-                    text: `+${String(scored.length - Runs.LISTED_LIMIT)} more`,
-                    tone: tones.neutral,
-                  }),
-                ]
-              : [],
-          ]),
-          title,
-        }),
-      ];
+            ]
+          : [],
+      ]),
+      title,
+    }),
+  ];
+};
 
 export const compare = (base: Run, head: Run): View => {
   const comparison = Runs.compare(head, base);

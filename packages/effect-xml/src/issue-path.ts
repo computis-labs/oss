@@ -1,4 +1,4 @@
-import { Array, Predicate, SchemaAST, SchemaIssue } from "effect";
+import { Array, Option, Predicate, SchemaAST, SchemaIssue } from "effect";
 import type { Schema } from "effect";
 
 import { localName, positionAt } from "./characters.ts";
@@ -23,9 +23,13 @@ const formatted = (
   return {
     keys: [
       ...keys,
-      ...(first?.path ?? []).map((segment) =>
-        Predicate.isObjectKeyword(segment) ? segment.key : segment
-      ),
+      ...(first?.path ?? []).map((segment) => {
+        if (Predicate.isObjectKeyword(segment)) {
+          return segment.key;
+        }
+
+        return segment;
+      }),
     ],
     message: first?.message ?? formatIssue(issue),
   };
@@ -59,7 +63,10 @@ const locate = (
     keys,
     input,
     (current, key) =>
-      Predicate.hasProperty(current, key) ? current[key] : undefined
+      Option.liftPredicate(current, Predicate.hasProperty(key)).pipe(
+        Option.map((owner) => owner[key]),
+        Option.getOrUndefined
+      )
   );
 
   const names = members.map(
@@ -112,11 +119,13 @@ export const firstIssue = (
 ) => {
   const { keys, message } = locate(error.issue, [], input);
 
-  const path = Array.reduce(keys, rootName, (prefix, key) =>
-    Predicate.isNumber(key)
-      ? `${prefix}[${String(key)}]`
-      : `${prefix}.${String(key)}`
-  );
+  const path = Array.reduce(keys, rootName, (prefix, key) => {
+    if (Predicate.isNumber(key)) {
+      return `${prefix}[${String(key)}]`;
+    }
+
+    return `${prefix}.${String(key)}`;
+  });
 
   return { keys, message, path };
 };
@@ -180,11 +189,16 @@ export const issuePosition = (
     (matched: readonly number[], target, position) => {
       const candidates =
         matched.length === position + 1
-          ? elements.flatMap((element, index) =>
-              element.parent === matched.at(-1) && element.name === target.name
-                ? [index]
-                : []
-            )
+          ? elements.flatMap((element, index) => {
+              if (
+                element.parent === matched.at(-1) &&
+                element.name === target.name
+              ) {
+                return [index];
+              }
+
+              return [];
+            })
           : [];
 
       const found = candidates[target.index];

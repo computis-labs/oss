@@ -157,6 +157,14 @@ export default defineConfig({
         ],
       },
     },
+    {
+      excludeFiles: [
+        "**/*.{bench,e2e,fixtures,spec,stories,test}.{ts,tsx}",
+        "**/{bench,e2e,fixtures,test,tests}/**",
+      ],
+      files: ["**/*.{ts,tsx,js,jsx,mjs}"],
+      rules: { "control-flow-policy/no-ternary-arrow-body": "error" },
+    },
   ],
   plugins: ["typescript", "effecttsgo"],
   rules: {

@@ -57,10 +57,13 @@ const quotedScalarTypes: ReadonlySet<string | undefined> = new Set([
 
 const isString = Schema.is(Schema.String);
 
-const scalarText = (node: ParsedNode | null) =>
-  node !== null && isScalar(node) && isString(node.value)
-    ? node.value
-    : undefined;
+const scalarText = (node: ParsedNode | null): string | undefined => {
+  if (node !== null && isScalar(node) && isString(node.value)) {
+    return node.value;
+  }
+
+  return undefined;
+};
 
 const contentOffset = (node: ParsedNode, base: number) =>
   base +

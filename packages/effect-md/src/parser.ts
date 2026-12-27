@@ -238,37 +238,44 @@ const toExpression = (
 };
 
 const toValue = (file: SourceFile, lexeme: Lexeme) =>
-  Result.flatMap(toExpression(file, lexeme), (expression) =>
-    Predicate.isTagged(expression, "Literal")
-      ? Result.fail(
-          syntaxError(
-            file,
-            lexeme.start,
-            Reason.InvalidExpression,
-            `Expected a variable but found ${describeLexeme(lexeme)}.`
-          )
+  Result.flatMap(toExpression(file, lexeme), (expression) => {
+    if (Predicate.isTagged(expression, "Literal")) {
+      return Result.fail(
+        syntaxError(
+          file,
+          lexeme.start,
+          Reason.InvalidExpression,
+          `Expected a variable but found ${describeLexeme(lexeme)}.`
         )
-      : Result.succeed(expression)
-  );
+      );
+    }
+
+    return Result.succeed(expression);
+  });
 
 const toIdentifier = (
   file: SourceFile,
   lexeme: Lexeme | undefined,
   what: string,
   fallback: number
-): Parsed<string> =>
-  lexeme === undefined ||
-  reservedWords.has(lexeme.text) ||
-  !identifierPattern.test(lexeme.text)
-    ? Result.fail(
-        syntaxError(
-          file,
-          lexeme?.start ?? fallback,
-          Reason.InvalidIdentifier,
-          `Expected ${what} but found ${describeLexeme(lexeme)}.`
-        )
+): Parsed<string> => {
+  if (
+    lexeme === undefined ||
+    reservedWords.has(lexeme.text) ||
+    !identifierPattern.test(lexeme.text)
+  ) {
+    return Result.fail(
+      syntaxError(
+        file,
+        lexeme?.start ?? fallback,
+        Reason.InvalidIdentifier,
+        `Expected ${what} but found ${describeLexeme(lexeme)}.`
       )
-    : Result.succeed(lexeme.text);
+    );
+  }
+
+  return Result.succeed(lexeme.text);
+};
 
 const parseCondition = (
   file: SourceFile,
@@ -400,10 +407,13 @@ const makeFrame = (kind: FrameKind, start: number): Frame => {
   return { body, branches: [], kind, nodes: body, start };
 };
 
-const describeFrame = (frame: Frame) =>
-  frame.kind === FrameKinds.role
-    ? `<${frame.role ?? Roles.user}>`
-    : `{{#${frame.kind}}}`;
+const describeFrame = (frame: Frame) => {
+  if (frame.kind === FrameKinds.role) {
+    return `<${frame.role ?? Roles.user}>`;
+  }
+
+  return `{{#${frame.kind}}}`;
+};
 
 export const parse = (text: string, options: { readonly path?: string } = {}) =>
   Effect.suspend(() =>

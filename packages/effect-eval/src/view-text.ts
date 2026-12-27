@@ -83,16 +83,29 @@ export const render = <E = never, R = never>(
   const theme = options.theme ?? computis;
   const renderer = options.renderer ?? unsupported;
 
-  const paint = (text: string, tone: Tone) =>
-    options.color && tone !== tones.neutral
-      ? `${ESCAPE}${{ bad: "31", good: "32", info: "34", neutral: "2", warn: "33" }[tone]}m${text}${RESET}`
-      : text;
+  const paint = (text: string, tone: Tone) => {
+    if (options.color && tone !== tones.neutral) {
+      return `${ESCAPE}${{ bad: "31", good: "32", info: "34", neutral: "2", warn: "33" }[tone]}m${text}${RESET}`;
+    }
 
-  const bold = (text: string) =>
-    options.color ? `${ESCAPE}1m${text}${RESET}` : text;
+    return text;
+  };
 
-  const dim = (text: string) =>
-    options.color ? `${ESCAPE}2m${text}${RESET}` : text;
+  const bold = (text: string) => {
+    if (options.color) {
+      return `${ESCAPE}1m${text}${RESET}`;
+    }
+
+    return text;
+  };
+
+  const dim = (text: string) => {
+    if (options.color) {
+      return `${ESCAPE}2m${text}${RESET}`;
+    }
+
+    return text;
+  };
 
   const renderTable = (data: TableData) => {
     const widths = columnWidths(data);
@@ -139,11 +152,13 @@ export const render = <E = never, R = never>(
           onNone: () =>
             pipe(
               charts,
-              Effect.forEach((chart) =>
-                charts.length === 1
-                  ? Effect.succeed(Option.none<string>())
-                  : draw([chart], width)
-              ),
+              Effect.forEach((chart) => {
+                if (charts.length === 1) {
+                  return Effect.succeed(Option.none<string>());
+                }
+
+                return draw([chart], width);
+              }),
               Effect.map((drawn) =>
                 drawn
                   .map((one, index) =>

@@ -88,11 +88,13 @@ export const typeOfTypeNode = (
     syntax !== undefined &&
     (syntax.getStart() !== node.start || syntax.end !== node.end)
   ) {
-    syntax = syntax.forEachChild((child) =>
-      child.getStart() <= node.start && node.end <= child.end
-        ? child
-        : undefined
-    );
+    syntax = syntax.forEachChild((child) => {
+      if (child.getStart() <= node.start && node.end <= child.end) {
+        return child;
+      }
+
+      return undefined;
+    });
   }
   return syntax === undefined || !isTypeNode(syntax)
     ? undefined

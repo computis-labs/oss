@@ -69,7 +69,13 @@ export const terminalWidth = Effect.serviceOption(Terminal.Terminal).pipe(
       onSome: (terminal) => terminal.columns,
     })
   ),
-  Effect.map((columns) => (columns > 0 ? columns : DEFAULT_WIDTH))
+  Effect.map((columns) => {
+    if (columns > 0) {
+      return columns;
+    }
+
+    return DEFAULT_WIDTH;
+  })
 );
 
 export const colorSupported = Effect.gen(function* detectColor() {
@@ -110,11 +116,13 @@ export const terminal = <E = never, R = never>(
 
   const progress = (line: () => string) =>
     TerminalBuffer.pipe(
-      Effect.flatMap((buffer) =>
-        options.progress === false || Option.isSome(buffer)
-          ? Effect.void
-          : write(line())
-      )
+      Effect.flatMap((buffer) => {
+        if (options.progress === false || Option.isSome(buffer)) {
+          return Effect.void;
+        }
+
+        return write(line());
+      })
     );
 
   return Reporter.make<E, R>({
@@ -248,20 +256,26 @@ export const markdown = <E = never, R = never>(
 > => {
   const { file } = options;
 
-  const output = (text: string) =>
-    file === undefined
-      ? (options.write ?? stdout)(text)
-      : writeFile(file, text);
+  const output = (text: string) => {
+    if (file === undefined) {
+      return (options.write ?? stdout)(text);
+    }
 
-  const comparisonOutput = (text: string) =>
-    file === undefined
-      ? (options.write ?? stdout)(text)
-      : writeComparison({
-          file,
-          ...whenDefined(options.compareFile, (compareFile) => ({
-            compareFile,
-          })),
-        })(text);
+    return writeFile(file, text);
+  };
+
+  const comparisonOutput = (text: string) => {
+    if (file === undefined) {
+      return (options.write ?? stdout)(text);
+    }
+
+    return writeComparison({
+      file,
+      ...whenDefined(options.compareFile, (compareFile) => ({
+        compareFile,
+      })),
+    })(text);
+  };
 
   const drawing = {
     ...whenDefined(options.renderer, (renderer) => ({ renderer })),

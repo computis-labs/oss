@@ -9,8 +9,13 @@ export interface CodeScope {
   readonly imports: readonly string[];
 }
 
-const strings = (value: unknown): readonly string[] =>
-  Array.isArray(value) ? value.filter((entry) => isString(entry)) : [];
+const strings = (value: unknown): readonly string[] => {
+  if (Array.isArray(value)) {
+    return value.filter((entry) => isString(entry));
+  }
+
+  return [];
+};
 
 export const codeScopeSchema = {
   additionalProperties: false,
@@ -23,10 +28,13 @@ export const codeScopeSchema = {
 
 export const codeScopeOf = (
   value: Options[number] | undefined
-): CodeScope | undefined =>
-  isRecord(value)
-    ? { folders: strings(value.folders), imports: strings(value.imports) }
-    : undefined;
+): CodeScope | undefined => {
+  if (isRecord(value)) {
+    return { folders: strings(value.folders), imports: strings(value.imports) };
+  }
+
+  return undefined;
+};
 
 export const isInCodeScope = (context: Context, scope: CodeScope) => {
   const parents = path

@@ -71,9 +71,12 @@ export const scan = (
       .map((token) => ({ case: id, path, rule: `denylist: ${token}` })),
   ]);
 
-export const resolveDenylist = (privacy: Privacy) =>
-  privacy.denylist === undefined
-    ? Effect.succeed<readonly string[]>([])
-    : Config.option(privacy.denylist).pipe(
-        Effect.map(Option.getOrElse(Array.empty<string>))
-      );
+export const resolveDenylist = (privacy: Privacy) => {
+  if (privacy.denylist === undefined) {
+    return Effect.succeed<readonly string[]>([]);
+  }
+
+  return Config.option(privacy.denylist).pipe(
+    Effect.map(Option.getOrElse(Array.empty<string>))
+  );
+};

@@ -48,10 +48,13 @@ const unwrapExpression = (expression: ESTree.Expression): ESTree.Expression => {
   return current;
 };
 
-const importedName = (specifier: ESTree.ImportSpecifier): string =>
-  specifier.imported.type === "Identifier"
-    ? specifier.imported.name
-    : specifier.imported.value;
+const importedName = (specifier: ESTree.ImportSpecifier): string => {
+  if (specifier.imported.type === "Identifier") {
+    return specifier.imported.name;
+  }
+
+  return specifier.imported.value;
+};
 
 const isEffectProvideServiceCall = (
   node: ESTree.CallExpression,

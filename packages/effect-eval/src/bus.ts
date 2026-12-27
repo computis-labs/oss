@@ -92,14 +92,18 @@ export const open = Effect.fn("Bus.open")(function* openBus(
         fibers,
         Effect.forEach(({ fiber, reporter }) =>
           Effect.sync(() => fiber.pollUnsafe()).pipe(
-            Effect.map((polled) =>
-              Option.exists(
-                Option.fromNullishOr(polled),
-                (exit) => Exit.isFailure(exit) || Exit.isFailure(exit.value)
-              )
-                ? [reporter.name]
-                : []
-            )
+            Effect.map((polled) => {
+              if (
+                Option.exists(
+                  Option.fromNullishOr(polled),
+                  (exit) => Exit.isFailure(exit) || Exit.isFailure(exit.value)
+                )
+              ) {
+                return [reporter.name];
+              }
+
+              return [];
+            })
           )
         )
       )
@@ -124,12 +128,15 @@ export const open = Effect.fn("Bus.open")(function* openBus(
     const broken = exits.filter(({ exit }) => Exit.isFailure(exit));
     yield* Effect.forEach(
       broken,
-      ({ exit, quiet, reporter }) =>
-        quiet
-          ? Effect.logWarning(
-              `The reporter ${reporter.name} failed. ${UNLOGGED}`
-            )
-          : Effect.logWarning(`The reporter ${reporter.name} failed.`, exit),
+      ({ exit, quiet, reporter }) => {
+        if (quiet) {
+          return Effect.logWarning(
+            `The reporter ${reporter.name} failed. ${UNLOGGED}`
+          );
+        }
+
+        return Effect.logWarning(`The reporter ${reporter.name} failed.`, exit);
+      },
       { discard: true }
     );
     const requiredFailure = broken.find(({ reporter }) => reporter.required);

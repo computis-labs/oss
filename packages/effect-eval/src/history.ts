@@ -334,10 +334,13 @@ export const snapshot = Effect.fn("History.snapshot")(function* snapshotOf(
   const history = service.value;
   const redacts = yield* RedactsSensitive;
 
-  const shown = (loaded: Run) =>
-    redacts && loaded.sensitive
-      ? Effect.succeed(redactRun(loaded))
-      : exposing(loaded).pipe(Effect.as(loaded));
+  const shown = (loaded: Run) => {
+    if (redacts && loaded.sensitive) {
+      return Effect.succeed(redactRun(loaded));
+    }
+
+    return exposing(loaded).pipe(Effect.as(loaded));
+  };
 
   const loadEntry = (entry: IndexEntry) =>
     history
@@ -351,9 +354,13 @@ export const snapshot = Effect.fn("History.snapshot")(function* snapshotOf(
     Effect.orElseSucceed((): readonly IndexEntry[] => [])
   );
 
-  const wanted = Option.getOrElse(yield* ReportBaseline, () =>
-    options.baseBranch === undefined ? baseline() : baseline(options.baseBranch)
-  );
+  const wanted = Option.getOrElse(yield* ReportBaseline, () => {
+    if (options.baseBranch === undefined) {
+      return baseline();
+    }
+
+    return baseline(options.baseBranch);
+  });
 
   const given = (yield* ResolvedBaselines).find(([selector]) =>
     Equal.equals(selector, wanted)
@@ -501,23 +508,25 @@ export const layerFileSystem = (root: string = DEFAULT_ROOT) =>
             Effect.mapError(
               historyError(`The history index ${file} cannot be read.`)
             ),
-            Effect.flatMap((exists) =>
-              exists
-                ? readLines(file).pipe(
-                    Effect.flatMap(
-                      Effect.forEach((line) =>
-                        Schema.decodeUnknownEffect(IndexLine)(line).pipe(
-                          Effect.mapError(
-                            historyError(
-                              `The history index ${file} does not decode.`
-                            )
+            Effect.flatMap((exists) => {
+              if (exists) {
+                return readLines(file).pipe(
+                  Effect.flatMap(
+                    Effect.forEach((line) =>
+                      Schema.decodeUnknownEffect(IndexLine)(line).pipe(
+                        Effect.mapError(
+                          historyError(
+                            `The history index ${file} does not decode.`
                           )
                         )
                       )
                     )
                   )
-                : Effect.succeed([])
-            )
+                );
+              }
+
+              return Effect.succeed([]);
+            })
           );
         },
         save: (events) =>

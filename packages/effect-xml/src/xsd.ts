@@ -33,19 +33,25 @@ const PARSE_OPTION: ParseOption =
   // oxlint-disable-next-line no-bitwise -- libxml2 parse options are bit flags
   ParseOption.XML_PARSE_NO_XXE | ParseOption.XML_PARSE_NONET;
 
-const libxml2Issues = (cause: unknown) =>
-  cause instanceof XmlLibError
-    ? cause.details.map((detail): XsdIssue => ({
-        column: detail.col,
-        line: detail.line,
-        message: detail.message.trimEnd(),
-      }))
-    : [];
+const libxml2Issues = (cause: unknown) => {
+  if (cause instanceof XmlLibError) {
+    return cause.details.map((detail): XsdIssue => ({
+      column: detail.col,
+      line: detail.line,
+      message: detail.message.trimEnd(),
+    }));
+  }
 
-const libxml2Message = (cause: unknown) =>
-  cause instanceof XmlError
-    ? cause.message.trimEnd()
-    : "libxml2 failed without a diagnostic";
+  return [];
+};
+
+const libxml2Message = (cause: unknown) => {
+  if (cause instanceof XmlError) {
+    return cause.message.trimEnd();
+  }
+
+  return "libxml2 failed without a diagnostic";
+};
 
 const validationError = (summary: string, cause: unknown, note = "") => {
   const issues = libxml2Issues(cause);
@@ -138,45 +144,47 @@ export const make: (
 
   return {
     validate: (xml) =>
-      Effect.suspend(() =>
-        Predicate.isTagged(scope.state, "Closed")
-          ? Effect.die(
-              new Error(
-                "Xsd validator used after the scope that built it was closed"
-              )
+      Effect.suspend(() => {
+        if (Predicate.isTagged(scope.state, "Closed")) {
+          return Effect.die(
+            new Error(
+              "Xsd validator used after the scope that built it was closed"
             )
-          : Effect.acquireUseRelease(
-              Effect.try({
-                catch: (cause) =>
-                  validationError("XML document could not be parsed", cause),
-                try: () =>
-                  XmlDocument.fromBuffer(
-                    xml instanceof Uint8Array ? xml : utf8.encode(xml),
-                    {
-                      option: PARSE_OPTION,
-                    }
-                  ),
-              }),
-              (document) =>
-                Effect.try({
-                  catch: (cause) => {
-                    const { dtd } = document;
-                    dtd?.dispose();
+          );
+        }
 
-                    return validationError(
-                      "XSD validation failed",
-                      cause,
-                      dtd === null
-                        ? ""
-                        : " (entity references declared in the DOCTYPE are not expanded)"
-                    );
-                  },
-                  try: () => {
-                    validator.validate(document);
-                  },
-                }),
-              disposeDocument
-            )
-      ),
+        return Effect.acquireUseRelease(
+          Effect.try({
+            catch: (cause) =>
+              validationError("XML document could not be parsed", cause),
+            try: () =>
+              XmlDocument.fromBuffer(
+                xml instanceof Uint8Array ? xml : utf8.encode(xml),
+                {
+                  option: PARSE_OPTION,
+                }
+              ),
+          }),
+          (document) =>
+            Effect.try({
+              catch: (cause) => {
+                const { dtd } = document;
+                dtd?.dispose();
+
+                return validationError(
+                  "XSD validation failed",
+                  cause,
+                  dtd === null
+                    ? ""
+                    : " (entity references declared in the DOCTYPE are not expanded)"
+                );
+              },
+              try: () => {
+                validator.validate(document);
+              },
+            }),
+          disposeDocument
+        );
+      }),
   };
 });

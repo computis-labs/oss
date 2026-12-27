@@ -149,9 +149,13 @@ export const readWidgets = (
                   )
                 : [];
 
-              const labels = options.flatMap((label) =>
-                label === null ? [] : [label]
-              );
+              const labels = options.flatMap((label) => {
+                if (label === null) {
+                  return [];
+                }
+
+                return [label];
+              });
 
               if (labels.length !== options.length) {
                 return unreadable(name, "options");
@@ -195,7 +199,13 @@ export const readWidgets = (
               });
             }
           )
-        ).flatMap((widget) => (widget === undefined ? [] : [widget]))
+        ).flatMap((widget) => {
+          if (widget === undefined) {
+            return [];
+          }
+
+          return [widget];
+        })
       )
     )
   );

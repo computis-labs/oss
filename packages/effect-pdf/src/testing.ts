@@ -85,11 +85,16 @@ export const bilevelScan = {
   height: BILEVEL_HEIGHT,
   rows: Uint8Array.from(
     { length: BILEVEL_ROW_BYTES * BILEVEL_HEIGHT },
-    (_, index) =>
-      Math.floor(index / BILEVEL_ROW_BYTES) < BILEVEL_HEIGHT / 2 &&
-      (index % BILEVEL_ROW_BYTES) % 2 === 0
-        ? 0x0f
-        : 0xff
+    (_, index) => {
+      if (
+        Math.floor(index / BILEVEL_ROW_BYTES) < BILEVEL_HEIGHT / 2 &&
+        (index % BILEVEL_ROW_BYTES) % 2 === 0
+      ) {
+        return 0x0f;
+      }
+
+      return 0xff;
+    }
   ),
   width: BILEVEL_WIDTH,
 } as const;

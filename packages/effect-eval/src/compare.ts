@@ -20,34 +20,54 @@ export const exact =
   <A>(
     equivalence: Equivalence.Equivalence<A> = Equal.asEquivalence<A>()
   ): Compare<A> =>
-  (expected, actual) =>
-    equivalence(expected, actual) ? same : different;
+  (expected, actual) => {
+    if (equivalence(expected, actual)) {
+      return same;
+    }
+
+    return different;
+  };
 
 export const normalizedText =
   (normalizer: (text: string) => string = normalize): Compare<string> =>
-  (expected, actual) =>
-    normalizer(expected) === normalizer(actual) ? same : different;
+  (expected, actual) => {
+    if (normalizer(expected) === normalizer(actual)) {
+      return same;
+    }
+
+    return different;
+  };
 
 export const tolerance =
   (limit: BigDecimal.BigDecimal): Compare<BigDecimal.BigDecimal> =>
-  (expected, actual) =>
-    BigDecimal.isLessThanOrEqualTo(
-      BigDecimal.abs(BigDecimal.subtract(expected, actual)),
-      limit
-    )
-      ? same
-      : different;
+  (expected, actual) => {
+    if (
+      BigDecimal.isLessThanOrEqualTo(
+        BigDecimal.abs(BigDecimal.subtract(expected, actual)),
+        limit
+      )
+    ) {
+      return same;
+    }
+
+    return different;
+  };
 
 export const numericTolerance =
   (
     limit: number,
     options: { readonly relative?: boolean } = {}
   ): Compare<number> =>
-  (expected, actual) =>
-    Math.abs(expected - actual) <=
-    (options.relative === true ? limit * Math.abs(expected) : limit)
-      ? same
-      : different;
+  (expected, actual) => {
+    if (
+      Math.abs(expected - actual) <=
+      (options.relative === true ? limit * Math.abs(expected) : limit)
+    ) {
+      return same;
+    }
+
+    return different;
+  };
 
 export const levenshteinRatio = (left: string, right: string) => {
   const lefts = codePoints(left);

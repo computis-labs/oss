@@ -133,9 +133,13 @@ export const pageObjects = (
     (_, index) => visit(lib.FPDFPage_GetObject(pagePointer, index), IDENTITY)
   ).flat();
 
-  const objects = visited.flatMap((object) =>
-    object === null ? [] : [object]
-  );
+  const objects = visited.flatMap((object) => {
+    if (object === null) {
+      return [];
+    }
+
+    return [object];
+  });
 
   return objects.length === visited.length
     ? Result.succeed(objects)

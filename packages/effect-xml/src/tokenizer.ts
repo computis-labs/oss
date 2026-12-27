@@ -96,18 +96,21 @@ const replaceSegments = (
   start: number,
   end: number,
   replacements: readonly Replacement[]
-) =>
-  replacements.length === 0
-    ? xml.slice(start, end)
-    : replacements
-        .map(
-          (replacement, index) =>
-            xml.slice(
-              replacements[index - 1]?.end ?? start,
-              replacement.start
-            ) + replacement.text
-        )
-        .join("") + xml.slice(replacements.at(-1)?.end ?? start, end);
+) => {
+  if (replacements.length === 0) {
+    return xml.slice(start, end);
+  }
+
+  return (
+    replacements
+      .map(
+        (replacement, index) =>
+          xml.slice(replacements[index - 1]?.end ?? start, replacement.start) +
+          replacement.text
+      )
+      .join("") + xml.slice(replacements.at(-1)?.end ?? start, end)
+  );
+};
 
 const isNameStart = (xml: string, index: number) => {
   const code = xml.charCodeAt(index);

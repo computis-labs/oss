@@ -86,9 +86,13 @@ export const total = (usages: readonly Usage[]): Usage => {
       names.map((name) => [
         name,
         totalCounts(
-          labelled.flatMap(([label, counts]) =>
-            label === name ? [counts] : []
-          )
+          labelled.flatMap(([label, counts]) => {
+            if (label === name) {
+              return [counts];
+            }
+
+            return [];
+          })
         ),
       ])
     ),
@@ -240,11 +244,13 @@ export const trackLanguageModel: Layer.Layer<
             Ref.make(Option.none<Response.Usage>()).pipe(
               Effect.map((seen) =>
                 stream(options).pipe(
-                  Stream.tap((part) =>
-                    part.type === "finish" && part.usage !== undefined
-                      ? Ref.set(seen, Option.some(part.usage))
-                      : Effect.void
-                  ),
+                  Stream.tap((part) => {
+                    if (part.type === "finish" && part.usage !== undefined) {
+                      return Ref.set(seen, Option.some(part.usage));
+                    }
+
+                    return Effect.void;
+                  }),
                   Stream.onExit(() =>
                     Ref.get(seen).pipe(
                       Effect.flatMap((usage) =>

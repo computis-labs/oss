@@ -29,8 +29,13 @@ export const escapeHtml = (text: string) =>
       ) ?? character
   );
 
-const toneClass = (tone: Tone) =>
-  tone === tones.neutral ? "" : ` class="tone-${tone}"`;
+const toneClass = (tone: Tone) => {
+  if (tone === tones.neutral) {
+    return "";
+  }
+
+  return ` class="tone-${tone}"`;
+};
 
 const table = (data: TableData) =>
   `<table><thead><tr>${data.columns
@@ -71,10 +76,13 @@ export const render = <E = never, R = never>(
             Effect.map(
               Option.match({
                 onNone: () => table(fallback),
-                onSome: (drawn) =>
-                  drawn.kind === drawingKinds.html
-                    ? drawn.content
-                    : `<pre class="chart">${escapeHtml(drawn.content)}</pre>`,
+                onSome: (drawn) => {
+                  if (drawn.kind === drawingKinds.html) {
+                    return drawn.content;
+                  }
+
+                  return `<pre class="chart">${escapeHtml(drawn.content)}</pre>`;
+                },
               })
             )
           ),

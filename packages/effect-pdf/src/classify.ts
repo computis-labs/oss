@@ -69,7 +69,13 @@ export const documentKind = (
   pages: readonly PdfPageClassification[]
 ): PdfClassification["kind"] => {
   const kinds = new Set(
-    pages.flatMap(({ kind }) => (kind === pdfPageKinds.empty ? [] : [kind]))
+    pages.flatMap(({ kind }) => {
+      if (kind === pdfPageKinds.empty) {
+        return [];
+      }
+
+      return [kind];
+    })
   );
 
   const [only] = kinds;

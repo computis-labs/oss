@@ -124,10 +124,13 @@ const aliasTail = (specifier: string) => {
  * specifiers resolve to an absolute path, and every other form (package, aliased subpath)
  * keeps its trailing segments, which are then matched against the declaring file's tail.
  */
-const moduleKey = (specifier: string, importer: string) =>
-  specifier.startsWith(".")
-    ? `path:${withoutExtension(path.resolve(path.dirname(importer), specifier))}`
-    : `tail:${withoutExtension(aliasTail(specifier))}`;
+const moduleKey = (specifier: string, importer: string) => {
+  if (specifier.startsWith(".")) {
+    return `path:${withoutExtension(path.resolve(path.dirname(importer), specifier))}`;
+  }
+
+  return `tail:${withoutExtension(aliasTail(specifier))}`;
+};
 
 const buildIndex = (root: string): ModuleIndex => {
   const names = new Map<string, Set<string>>();

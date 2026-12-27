@@ -187,7 +187,13 @@ const preferWhenDefined = defineRule({
 
       return (context.sourceCode.visitorKeys[node.type] ?? [])
         .flatMap((key) => Object.entries(node).filter(([name]) => name === key))
-        .flatMap(([, child]) => (Array.isArray(child) ? child : [child]))
+        .flatMap(([, child]) => {
+          if (Array.isArray(child)) {
+            return child;
+          }
+
+          return [child];
+        })
         .some((child) => isObject(child) && runsEffect(child));
     };
 

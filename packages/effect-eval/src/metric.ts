@@ -68,11 +68,16 @@ const answeredBy = (judged: Judged) =>
   judged.observation.actual === actualStates.present &&
   judged.verdict !== verdicts.errored;
 
-const rightAnswer = (judged: Judged) =>
-  judged.verdict === verdicts.right &&
-  judged.observation.actual === actualStates.present
-    ? 1
-    : 0;
+const rightAnswer = (judged: Judged) => {
+  if (
+    judged.verdict === verdicts.right &&
+    judged.observation.actual === actualStates.present
+  ) {
+    return 1;
+  }
+
+  return 0;
+};
 
 export const right = verdictCount(verdicts.right);
 export const partial = verdictCount(verdicts.partial);
@@ -105,7 +110,13 @@ export const answered = Ratio({
   admits: (judged) => judged.verdict !== verdicts.excluded,
   interval: intervalMethods.wilsonUnlessPartial,
   name: "answered",
-  weight: (judged) => (answeredBy(judged) ? 1 : 0),
+  weight: (judged) => {
+    if (answeredBy(judged)) {
+      return 1;
+    }
+
+    return 0;
+  },
 });
 
 export const precision = Ratio({
@@ -130,13 +141,19 @@ export const accuracy = Ratio({
     judged.observation.expected !== expectedStates.unknown,
   interval: intervalMethods.wilsonUnlessPartial,
   name: "accuracy",
-  weight: (judged) =>
-    judged.verdict === verdicts.right || judged.verdict === verdicts.partial
-      ? Option.match(judged.observation.agreement, {
-          onNone: () => 1,
-          onSome: credit,
-        })
-      : 0,
+  weight: (judged) => {
+    if (
+      judged.verdict === verdicts.right ||
+      judged.verdict === verdicts.partial
+    ) {
+      return Option.match(judged.observation.agreement, {
+        onNone: () => 1,
+        onSome: credit,
+      });
+    }
+
+    return 0;
+  },
 });
 
 export const meanAgreement = Ratio({
@@ -182,9 +199,13 @@ export const estimate = (
   metric: RatioMetric,
   judged: readonly Judged[]
 ): Estimate => {
-  const weights = judged.flatMap((item) =>
-    metric.admits(item) ? [metric.weight(item)] : []
-  );
+  const weights = judged.flatMap((item) => {
+    if (metric.admits(item)) {
+      return [metric.weight(item)];
+    }
+
+    return [];
+  });
 
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const binary = weights.every((weight) => weight === 0 || weight === 1);

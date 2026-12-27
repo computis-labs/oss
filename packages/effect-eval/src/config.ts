@@ -239,11 +239,16 @@ export const load = Effect.fn("EvalConfig.load")(function* loadConfig(
   const paths = yield* Path.Path;
   const directory = paths.dirname(file.value);
 
-  const anchored = (entry: ReporterEntry): ReporterEntry =>
-    Predicate.isString(entry) &&
-    !Object.values(builtinNames).some((name) => name === entry)
-      ? paths.resolve(directory, entry)
-      : entry;
+  const anchored = (entry: ReporterEntry): ReporterEntry => {
+    if (
+      Predicate.isString(entry) &&
+      !Object.values(builtinNames).some((name) => name === entry)
+    ) {
+      return paths.resolve(directory, entry);
+    }
+
+    return entry;
+  };
 
   return Option.some({
     ...config,
@@ -389,10 +394,13 @@ export const historyEnabled = (config: EvalConfig) =>
 export const withoutHistory = <Item extends { readonly name: string }>(
   reporters: readonly Item[],
   enabled: boolean
-): readonly Item[] =>
-  enabled
-    ? reporters
-    : reporters.filter((reporter) => reporter.name !== builtinNames.history);
+): readonly Item[] => {
+  if (enabled) {
+    return reporters;
+  }
+
+  return reporters.filter((reporter) => reporter.name !== builtinNames.history);
+};
 
 export const historyLayer = (config: EvalConfig) =>
   Layer.merge(

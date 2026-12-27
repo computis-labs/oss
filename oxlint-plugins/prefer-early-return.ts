@@ -80,13 +80,18 @@ const preferEarlyReturn = defineRule({
   },
 });
 
-const unwrapExpression = (node: ESTree.Node): ESTree.Node =>
-  node.type === "ParenthesizedExpression" ||
-  node.type === "TSAsExpression" ||
-  node.type === "TSNonNullExpression" ||
-  node.type === "TSSatisfiesExpression"
-    ? unwrapExpression(node.expression)
-    : node;
+const unwrapExpression = (node: ESTree.Node): ESTree.Node => {
+  if (
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSSatisfiesExpression"
+  ) {
+    return unwrapExpression(node.expression);
+  }
+
+  return node;
+};
 
 const inScope = (context: Context) => {
   const scope = codeScopeOf(context.options[0]);

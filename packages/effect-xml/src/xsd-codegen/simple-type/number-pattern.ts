@@ -47,7 +47,12 @@ const tokens = (node: RegexNode): string => {
 export const impliesNumberLexical = (
   node: RegexNode,
   fraction: boolean
-): boolean =>
-  node.kind === "choice"
-    ? node.branches.every((branch) => impliesNumberLexical(branch, fraction))
-    : (fraction ? DECIMAL_TOKENS : INTEGER_TOKENS).test(tokens(node));
+): boolean => {
+  if (node.kind === "choice") {
+    return node.branches.every((branch) =>
+      impliesNumberLexical(branch, fraction)
+    );
+  }
+
+  return (fraction ? DECIMAL_TOKENS : INTEGER_TOKENS).test(tokens(node));
+};

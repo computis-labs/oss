@@ -79,7 +79,13 @@ const violationsOf = (
   limit: number
 ) =>
   items
-    .flatMap((item) => (violates(item.judged) ? [item.scored] : []))
+    .flatMap((item) => {
+      if (violates(item.judged)) {
+        return [item.scored];
+      }
+
+      return [];
+    })
     .slice(0, limit);
 
 const evaluateOne = (
@@ -125,10 +131,13 @@ const evaluateOne = (
         threshold: `≤ ${String(threshold)}`,
         violations: violationsOf(
           items,
-          (entry) =>
-            Metric.isCount(metric)
-              ? metric.counts(entry)
-              : metric.admits(entry) && metric.weight(entry) > 0,
+          (entry) => {
+            if (Metric.isCount(metric)) {
+              return metric.counts(entry);
+            }
+
+            return metric.admits(entry) && metric.weight(entry) > 0;
+          },
           limit
         ),
       };
@@ -212,20 +221,24 @@ export const check = (
   results: readonly GateResult[],
   options: { readonly sensitive?: boolean } = {}
 ): Effect.Effect<void, EvalGateFailed> => {
-  const failed = results.flatMap((result) =>
-    result.passed
-      ? []
-      : [
-          {
-            ...result,
-            violations: result.violations
-              .slice(0, MAX_VIOLATIONS)
-              .map((scored) =>
-                options.sensitive === true ? redactScored(scored) : scored
-              ),
-          },
-        ]
-  );
+  const failed = results.flatMap((result) => {
+    if (result.passed) {
+      return [];
+    }
+
+    return [
+      {
+        ...result,
+        violations: result.violations.slice(0, MAX_VIOLATIONS).map((scored) => {
+          if (options.sensitive === true) {
+            return redactScored(scored);
+          }
+
+          return scored;
+        }),
+      },
+    ];
+  });
 
   return failed.length === 0
     ? Effect.void

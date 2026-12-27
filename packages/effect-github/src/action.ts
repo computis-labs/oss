@@ -60,10 +60,13 @@ export const runMain = <A, E>(
         setFailed(
           Option.match(Cause.findErrorOption(cause), {
             onNone: () => Cause.pretty(cause),
-            onSome: (error) =>
-              isActionFailure(error)
-                ? error.displayMessage
-                : thrownMessage(error, Cause.pretty(cause)),
+            onSome: (error) => {
+              if (isActionFailure(error)) {
+                return error.displayMessage;
+              }
+
+              return thrownMessage(error, Cause.pretty(cause));
+            },
           })
         );
       })
