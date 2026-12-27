@@ -2,6 +2,7 @@ import { definePlugin, defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { codeScopeOf, codeScopeSchema, isInCodeScope } from "./code-scope.ts";
+import { ternaryBodyFix } from "./ternary-body-fix.ts";
 
 const exits = (statement: ESTree.Statement): boolean => {
   if (
@@ -82,6 +83,7 @@ const preferEarlyReturn = defineRule({
 const unwrapExpression = (node: ESTree.Node): ESTree.Node =>
   node.type === "ParenthesizedExpression" ||
   node.type === "TSAsExpression" ||
+  node.type === "TSNonNullExpression" ||
   node.type === "TSSatisfiesExpression"
     ? unwrapExpression(node.expression)
     : node;
@@ -94,16 +96,20 @@ const inScope = (context: Context) => {
 
 const wholeBody = ({ body }: ESTree.ArrowFunctionExpression): ESTree.Node => {
   if (body.type !== "BlockStatement") {
-    return unwrapExpression(body);
+    return body;
   }
 
   const [statement, ...rest] = body.body;
 
-  return statement?.type === "ReturnStatement" &&
-    statement.argument !== null &&
-    rest.length === 0
-    ? unwrapExpression(statement.argument)
-    : body;
+  if (
+    statement?.type !== "ReturnStatement" ||
+    statement.argument === null ||
+    rest.length > 0
+  ) {
+    return body;
+  }
+
+  return statement.argument;
 };
 
 const operandCount = (node: ESTree.Node): number => {
@@ -117,12 +123,26 @@ const operandCount = (node: ESTree.Node): number => {
 const noTernaryArrowBody = defineRule({
   create: (context) => ({
     ArrowFunctionExpression: (node: ESTree.ArrowFunctionExpression) => {
+      const body = wholeBody(node);
+
       if (
-        wholeBody(node).type === "ConditionalExpression" &&
-        inScope(context)
+        unwrapExpression(body).type !== "ConditionalExpression" ||
+        !inScope(context)
       ) {
-        context.report({ messageId: "ternaryBody", node: node.body });
+        return;
       }
+
+      context.report({
+        fix: (fixer) => {
+          const fix = ternaryBodyFix(node, body, context.sourceCode);
+
+          return fix === null
+            ? null
+            : fixer.replaceTextRange(fix.range, fix.text);
+        },
+        messageId: "ternaryBody",
+        node: node.body,
+      });
     },
   }),
   meta: {
@@ -130,6 +150,7 @@ const noTernaryArrowBody = defineRule({
       description:
         "Disallow an arrow function whose whole body is a ternary. Write the body with braces, an `if` and early returns.",
     },
+    fixable: "code",
     messages: {
       ternaryBody:
         "Write this arrow function with braces: replace the ternary with an `if` and early returns.",
