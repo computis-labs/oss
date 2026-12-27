@@ -2,7 +2,7 @@ import { definePlugin, defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
 import { isImportedElsewhere } from "./import-index.ts";
-import { isObject, isString } from "./predicates.ts";
+import { isNumber, isObject, isString } from "./predicates.ts";
 
 interface Span {
   end?: number;
@@ -757,6 +757,112 @@ const candidateMessageId = (candidate: Candidate) => {
     : "singleUseTypeAlias";
 };
 
+const isEffectGen = (node: unknown): boolean => {
+  if (!isNode(node) || node.type !== "CallExpression") {
+    return false;
+  }
+
+  const { callee } = node;
+
+  if (!isNode(callee) || callee.type !== "MemberExpression") {
+    return false;
+  }
+
+  const { object, property } = callee;
+
+  if (!isNode(property) || !isNode(object)) {
+    return false;
+  }
+
+  return property.name === "pipe"
+    ? isEffectGen(object)
+    : property.name === "gen" && object.name === "Effect";
+};
+
+const isOperationHelperValue = (init: unknown) => {
+  if (!isNode(init)) {
+    return false;
+  }
+
+  const value = unwrapTypeAssertions(init);
+
+  return (
+    isEffectGen(value) || (isFunctionValue(value) && !isTypePredicate(value))
+  );
+};
+
+const operationHelper = (node: NodeLike) => {
+  const { id, parent } = node;
+
+  if (
+    !isNode(id) ||
+    id.type !== "Identifier" ||
+    !isString(id.name) ||
+    !isNode(parent)
+  ) {
+    return undefined;
+  }
+
+  const block =
+    node.type === "VariableDeclarator" && isOperationHelperValue(node.init)
+      ? parent.parent
+      : node.type === "FunctionDeclaration" && !isTypePredicate(node)
+        ? parent
+        : undefined;
+
+  if (
+    !isNode(block) ||
+    (block.type !== "BlockStatement" && block.type !== "Program")
+  ) {
+    return undefined;
+  }
+
+  return {
+    id,
+    minimumUses: block.type === "Program" ? 2 : 1,
+    name: id.name,
+    returnable: !isEffectGen(node.init),
+  };
+};
+
+const isHandedOut = (reference: NodeLike, returnable: boolean) => {
+  const { parent } = reference;
+
+  if (!isNode(parent)) {
+    return false;
+  }
+  if (returnedValue(parent) === reference) {
+    return returnable;
+  }
+
+  const object = parent.type === "Property" ? parent.parent : undefined;
+
+  if (!isNode(object) || object.type !== "ObjectExpression") {
+    return false;
+  }
+
+  const wrapper = object.parent;
+  const holder =
+    isNode(wrapper) && TYPE_WRAPPERS.has(wrapper.type) ? wrapper : object;
+
+  return isNode(holder.parent) && returnedValue(holder.parent) === holder;
+};
+
+const operationHelperUses = (
+  helper: NodeLike,
+  returnable: boolean,
+  references: readonly unknown[]
+) => {
+  const uses = references.filter(isNode);
+  const kept = uses.some(
+    (use) =>
+      isHandedOut(use, returnable) ||
+      (spanStart(use) >= spanStart(helper) && spanEnd(use) <= spanEnd(helper))
+  );
+
+  return kept ? 0 : uses.length;
+};
+
 const noSingleUseHelpers = defineRule({
   create: (context) => {
     const [option] = context.options;
@@ -768,6 +874,12 @@ const noSingleUseHelpers = defineRule({
       !isObject(option) ||
       !("checkConstants" in option) ||
       option.checkConstants !== false;
+    const operationHelperLimit =
+      isObject(option) &&
+      "operationHelperLimit" in option &&
+      isNumber(option.operationHelperLimit)
+        ? option.operationHelperLimit
+        : 0;
     const checksKind = (candidate: Candidate) => {
       if (candidate.kind === "helper") {
         return checkFunctions;
@@ -782,6 +894,35 @@ const noSingleUseHelpers = defineRule({
       Program: (program: ESTree.Program) => {
         if (!isNode(program)) {
           return;
+        }
+
+        if (operationHelperLimit > 0) {
+          walk(program, (node) => {
+            const helper = operationHelper(node);
+
+            if (helper === undefined) {
+              return;
+            }
+
+            const uses = operationHelperUses(
+              node,
+              helper.returnable,
+              context.sourceCode
+                .getDeclaredVariables(node)
+                .slice(0, 1)
+                .flatMap((variable) => variable.references)
+                .filter((reference) => reference.init !== true)
+                .map((reference) => reference.identifier)
+            );
+
+            if (uses >= helper.minimumUses && uses <= operationHelperLimit) {
+              context.report({
+                data: { name: helper.name, limit: `${operationHelperLimit}` },
+                messageId: "operationHelper",
+                node: helper.id,
+              });
+            }
+          });
         }
 
         const candidates = collectCandidates(program);
@@ -814,7 +955,7 @@ const noSingleUseHelpers = defineRule({
             report(candidate);
           }
         }
-        if (checkFunctions) {
+        if (checkFunctions && operationHelperLimit === 0) {
           for (const candidate of candidates.nested) {
             if (isReportable(candidate, candidate.id.name, context.filename)) {
               report(candidate);
@@ -827,9 +968,11 @@ const noSingleUseHelpers = defineRule({
   meta: {
     docs: {
       description:
-        "Disallow top-level helpers, object and array constants, interfaces, and type aliases that are referenced only once in the same file and imported by no other file, and `Effect.fn` helpers declared inside a function body that only one call site uses; inline them instead.",
+        "Disallow top-level helpers, object and array constants, interfaces, and type aliases that are referenced only once in the same file and imported by no other file, and `Effect.fn` helpers declared inside a function body that only one call site uses; inline them instead. `operationHelperLimit` also reports local functions and `Effect.gen` blocks used up to that many times.",
     },
     messages: {
+      operationHelper:
+        "Helper '{{name}}' is used at most {{limit}} times inside this operation. Inline it where it is used; when two uses would repeat a long body, restructure the code so that the body is written once.",
       singleUseConstant:
         "Constant '{{name}}' is only used once. Inline the object or array at its single use; keep a named constant for values shared by multiple call sites.",
       singleUseHelper:
@@ -845,6 +988,7 @@ const noSingleUseHelpers = defineRule({
         properties: {
           checkConstants: { type: "boolean" },
           checkFunctions: { type: "boolean" },
+          operationHelperLimit: { minimum: 0, type: "integer" },
         },
         type: "object",
       },
