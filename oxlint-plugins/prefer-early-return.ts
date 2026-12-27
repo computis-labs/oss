@@ -161,10 +161,143 @@ const noLogicalArrowBody = defineRule({
   },
 });
 
+const isJoin = (node: ESTree.Node): node is ESTree.LogicalExpression =>
+  node.type === "LogicalExpression" && node.operator !== "??";
+
+const joinsWith = (
+  node: ESTree.Node,
+  operator: ESTree.LogicalExpression["operator"]
+): boolean => {
+  const expression = unwrapExpression(node);
+
+  return (
+    isJoin(expression) &&
+    (expression.operator === operator ||
+      joinsWith(expression.left, operator) ||
+      joinsWith(expression.right, operator))
+  );
+};
+
+const enclosing = (node: ESTree.Node): ESTree.Node | null => {
+  const { parent } = node;
+
+  return parent !== null && unwrapExpression(parent) !== parent
+    ? enclosing(parent)
+    : parent;
+};
+
+const noMixedCondition = defineRule({
+  create: (context) => ({
+    LogicalExpression: (node: ESTree.LogicalExpression) => {
+      const parent = enclosing(node);
+
+      if (!isJoin(node) || (parent !== null && isJoin(parent))) {
+        return;
+      }
+
+      if (
+        operandCount(node) >= 4 &&
+        joinsWith(node, "&&") &&
+        joinsWith(node, "||") &&
+        inScope(context)
+      ) {
+        context.report({ messageId: "mixedCondition", node });
+      }
+    },
+  }),
+  meta: {
+    docs: {
+      description:
+        "Disallow a condition that mixes `&&` and `||` over four or more operands. Split it into early returns or separate guards.",
+    },
+    messages: {
+      mixedCondition:
+        "Split this condition: it mixes `&&` and `||` over four or more operands. Return early on each case, write one guard per reason, or name a part with a boolean constant.",
+    },
+    schema: [codeScopeSchema],
+    type: "suggestion",
+  },
+});
+
+const isInTernaryBranch = (node: ESTree.Node): boolean => {
+  const { parent } = node;
+
+  if (parent === null || parent.type === "BlockStatement") {
+    return false;
+  }
+
+  if (parent.type === "ConditionalExpression" && parent.test !== node) {
+    return true;
+  }
+
+  return isInTernaryBranch(parent);
+};
+
+const isAbsent = (node: ESTree.Node) =>
+  (node.type === "Identifier" && node.name === "undefined") ||
+  (node.type === "Literal" && node.raw === "null");
+
+const noNestedTernary = defineRule({
+  create: (context) => {
+    const absentText = (node: ESTree.Node) => {
+      const expression = unwrapExpression(node);
+
+      return isAbsent(expression)
+        ? context.sourceCode.getText(expression)
+        : null;
+    };
+
+    const fallsBackTo = (branch: ESTree.Node, other: ESTree.Node) => {
+      const expression = unwrapExpression(branch);
+
+      return (
+        expression.type === "LogicalExpression" &&
+        expression.operator === "??" &&
+        absentText(other) !== null &&
+        absentText(expression.right) === absentText(other)
+      );
+    };
+
+    return {
+      ConditionalExpression: (node: ESTree.ConditionalExpression) => {
+        if (isInTernaryBranch(node) && inScope(context)) {
+          context.report({ messageId: "nestedTernary", node });
+        }
+
+        const { alternate, consequent } = node;
+
+        if (
+          (fallsBackTo(consequent, alternate) ||
+            fallsBackTo(alternate, consequent)) &&
+          inScope(context)
+        ) {
+          context.report({ messageId: "repeatedFallback", node });
+        }
+      },
+    };
+  },
+  meta: {
+    docs: {
+      description:
+        "Disallow a ternary nested in a branch of another ternary, at any depth of the expression, and a ternary whose `??` falls back to the value of the other branch.",
+    },
+    messages: {
+      nestedTernary:
+        "Take this ternary out of the enclosing one: return early, or bind the inner choice to a constant first.",
+      repeatedFallback:
+        "This ternary and its `??` fall back to the same value: choose the source first, then apply `??` once, or return early.",
+    },
+    schema: [codeScopeSchema],
+    type: "suggestion",
+  },
+});
+
 export default definePlugin({
   meta: { name: "control-flow-policy" },
   rules: {
     "no-logical-arrow-body": noLogicalArrowBody,
+    "no-mixed-condition": noMixedCondition,
+    "no-nested-ternary": noNestedTernary,
     "no-ternary-arrow-body": noTernaryArrowBody,
     "prefer-early-return": preferEarlyReturn,
   },
