@@ -1,19 +1,14 @@
 import type { ESTree } from "@oxlint/plugins";
-import type { Node } from "typescript/unstable/ast";
+import type { Node } from "typescript/ast";
 import {
   isFunctionDeclaration,
   isInterfaceDeclaration,
   isMethodSignatureDeclaration,
   isTypeNode,
   isVariableDeclaration,
-} from "typescript/unstable/ast/is";
-import { API, SignatureKind, TypeFlags } from "typescript/unstable/sync";
-import type {
-  Checker,
-  Project,
-  Snapshot,
-  Type,
-} from "typescript/unstable/sync";
+} from "typescript/ast/is";
+import { API, SignatureKind, TypeFlags } from "typescript/sync";
+import type { Checker, Project, Snapshot, Type } from "typescript/sync";
 
 let api: API | undefined;
 let snapshot: Snapshot | undefined;
@@ -29,7 +24,10 @@ export const projectFor = (filename: string) => {
     return existing;
   }
   const previous = snapshot;
-  snapshot = api.updateSnapshot({ openFiles: [filename] });
+  snapshot =
+    previous === undefined
+      ? api.createSnapshot({ openFiles: [filename] })
+      : previous.update({ openFiles: [filename] });
   previous?.dispose();
   const project = snapshot.getDefaultProjectForFile(filename);
   if (project === undefined) {

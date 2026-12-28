@@ -113,13 +113,13 @@
   },
   "devDependencies": {
     "@computis/config": "workspace:*",
-    "@effect/platform-node": "4.2.1",
-    "@effect/vitest": "4.2.1",
+    "@effect/platform-node": "4.2.2",
+    "@effect/vitest": "4.2.2",
     "@resvg/resvg-js": "2.6.2",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "simple-ascii-chart": "6.0.1",
     "terminal-image": "5.0.1",
-    "vega": "6.4.2",
+    "vega": "6.4.3",
     "vega-lite": "6.5.0",
     "vitest": "5.1.2"
   },

@@ -58,10 +58,10 @@
   },
   "devDependencies": {
     "@computis/config": "workspace:*",
-    "@effect/platform-node": "4.2.1",
-    "@effect/vitest": "4.2.1",
+    "@effect/platform-node": "4.2.2",
+    "@effect/vitest": "4.2.2",
     "@types/node": "^26.6.12",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "vitest": "5.1.2"
   },
   "peerDependencies": {

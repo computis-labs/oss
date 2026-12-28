@@ -1,7 +1,7 @@
 import { definePlugin, defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
-import { TypeFlags } from "typescript/unstable/sync";
-import type { Type } from "typescript/unstable/sync";
+import { TypeFlags } from "typescript/sync";
+import type { Type } from "typescript/sync";
 
 import { isObject, isString } from "./predicates.ts";
 import { projectFor, typeAt } from "./type-information.ts";
